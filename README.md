@@ -57,10 +57,17 @@ file in `model-metadata/`.
 | Model ID | Contents |
 |---|---|
 | `<team>-<model>` | every round of a component model: real-time forecasts where they exist, FSN's training backcasts otherwise |
-| `<team>-<model>1`, `…2` | for component models retrained between seasons, add one ID per version (`CU-BMA`, `Protea-Cheetah/Kudu/Springbok`) |
+| `<team>-<model>1`, `…2` | for component models re-issued between seasons, one ID per version: retrained models (`CU-BMA`, `Protea-Cheetah/Kudu/Springbok`), and five Delphi models whose 2017/18 "package defaults" version (`1`) Delphi re-ran in 2018 (`2`): `Delphi-BasisRegression`, `-EmpiricalFuture`, `-EmpiricalTraj`, `-ExtendedDeltaDensity`, `-MarkovianDeltaDensity` |
+| `Delphi-EmpiricalBayes_PD` | Delphi's 2017/18 "package defaults" EmpiricalBayes model (never re-run; FSN's EmpiricalBayes2) |
 | `FluSight-unweighted_avg` | CDC's unweighted average of FluSight submissions, 2015/16–2019/20 (real-time) |
 | `FSNetwork-<ABBR>_<YYYY_YY>` | one FSN ensemble build: the leave-one-season-out forecasts FSN made before season YYYY/YY to choose its ensemble, plus that season's real-time forecasts (for the ensemble sent to CDC, the file actually submitted). `<ABBR>` stands for the ensemble variation used. |
 | `FSNetwork-<ABBR>_<YYYY_YY>_repaired` | the same build with FSN's last-week stacking bug repaired (see below) |
+
+A trailing `1`/`2` marks only versions of one model. Where FSN used numbers for sibling
+variants, the ID names the variant instead: `Delphi-EmpiricalBayesCond4` / `_PD` (FSN's
+EmpiricalBayes1/2), `Delphi-ExtendedDeltaDensity*` / `Delphi-MarkovianDeltaDensity*`
+(DeltaDensity1/2), and `ReichLab-SARIMA_NoSeasonalDiff` / `_SeasonalDiff` (SARIMA1/2). FSN's own
+component names are kept in `validation/ensemble-components.csv` (`fsn_component_id`).
 
 FSN rebuilt its ensembles before each season it ran in real time (`src/ensemble_builds.csv`):
 
@@ -94,12 +101,12 @@ forecasts made in real-time you can filter on `is_real_time`.
     commit, i.e. the backcasts the 2017/18 and 2018/19 ensembles were built from;
   - for the ReichLab `kcde_backfill` models, only used in the 2019/2020 season (`ReichLab-KCDE_NB`, `_PHB`),
     their 2019-10-26 re-run;
-  - for models FSN removed before 2019-10-25 (e.g. Delphi `…_PD`, LANL-DBM, UTAustin-edm,
+  - for models FSN removed before 2019-10-25 (e.g. the Delphi package-defaults models, LANL-DBM, UTAustin-edm,
     ReichLab-KCDE), the last version before removal.
 
   Other versions are not converted; all are listed in `validation/source-history.csv`. As a result the
   backcasts are not always the files an earlier ensemble build used: the 2017/18 build used earlier
-  versions of 490 of them (163 files each of ReichLab-KCDE, -SARIMA1 and -SARIMA2, from before a
+  versions of 490 of them (163 files each of ReichLab-KCDE, -SARIMA_NoSeasonalDiff and -SARIMA_SeasonalDiff, from before a
   2018-03-16 fix to their onset rounding; 12 of CU-BMA1; 1 of CU-EAKFC_SEIRS). The ensemble forecasts
   themselves are always FSN's own files.
 - **One version of each forecast.** Where FSN's training copy of a round is identical to the real-time

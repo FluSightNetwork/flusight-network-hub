@@ -1,5 +1,5 @@
 team_abbr: Delphi
-model_abbr: EmpiricalFuture_PD
+model_abbr: EmpiricalFuture1
 team_name: Delphi
 model_name: Empirical Futures (epiforecast package defaults)
 model_contributors:
@@ -14,6 +14,8 @@ real_time_seasons:
 - 2017/2018
 fsn_ensemble_component_seasons:
 - 2017/2018
+version_of: Delphi-EmpiricalFuture
+version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-EmpiricalFuture component of FSN''s 2017/18 ensemble.'
 source_dirs:
 - component-models/Delphi_EmpiricalFutures_PackageDefaults
 - real-time-component-models/Delphi_EmpiricalFutures_PackageDefaults

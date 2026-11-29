@@ -102,6 +102,7 @@ write_meta <- function(id) {
   tag <- if (is_ens) sub("^FSNetwork-[A-Z]+_([0-9]{4}_[0-9]{2}).*$", "\\1", id) else NA
   b <- if (is_ens) builds[match(tag, builds$tag)] else NULL
   vv <- vers[version_id == id]
+  iv <- ids[dir %in% x$dir_key & !is.na(version_of)]
   m <- NULL
   for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k]); if (!is.null(m)) break }
   if (is.null(m)) { cand <- unique(x$dir_key); for (cl in c("component-models", "real-time-component-models",
@@ -125,8 +126,9 @@ write_meta <- function(id) {
     model_contributors = lapply(members, function(n) list(name = n)),
     real_time_seasons = seasons_of(f[is_real_time == TRUE, season]),
     fsn_ensemble_component_seasons = if (!is_ens && nrow(ens_comp[model_id == id])) seasons_of(ens_comp[model_id == id, season]) else NULL,
-    version_of = if (nrow(vv)) ids[dir == vv$dir, realtime_id] else NULL,
-    version_note = if (nrow(vv)) vv$version_note else NULL,
+    # retrained models (model_versions.csv), or versions held in different source dirs (model_ids.csv)
+    version_of = if (nrow(vv)) ids[dir == vv$dir, realtime_id] else if (nrow(iv)) iv$version_of[1] else NULL,
+    version_note = if (nrow(vv)) vv$version_note else if (nrow(iv)) iv$version_note[1] else NULL,
     paired_model_id = pair_of(id),
     source_dirs = as.list(sort(unique(x$label))),
     seasons = seasons_of(f$season),

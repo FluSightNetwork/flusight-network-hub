@@ -1,5 +1,5 @@
 team_abbr: Delphi
-model_abbr: EmpiricalBayes2
+model_abbr: EmpiricalBayes_PD
 team_name: Delphi
 model_name: Empirical Bayes (epiforecast package defaults)
 model_contributors:

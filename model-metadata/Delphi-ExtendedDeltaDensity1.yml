@@ -1,10 +1,9 @@
 team_abbr: Delphi
-model_abbr: DeltaDensity1
+model_abbr: ExtendedDeltaDensity1
 team_name: Delphi
 model_name: Delta Density (epiforecast package defaults)
 model_contributors:
 - name: Logan C. Brooks
-- name: Aaron Rumack
 - name: David C. Farrow
 - name: Sangwon Hyun
 - name: Shannon Gallagher
@@ -12,14 +11,14 @@ model_contributors:
 - name: Roni Rosenfeld
 - name: Rob Tibshirani
 real_time_seasons:
-- 2018/2019
-- 2019/2020
+- 2017/2018
 fsn_ensemble_component_seasons:
-- 2018/2019
-- 2019/2020
+- 2017/2018
+version_of: Delphi-ExtendedDeltaDensity
+version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-ExtendedDeltaDensity component of FSN''s 2017/18 ensemble.'
 source_dirs:
-- component-models/Delphi_ExtendedDeltaDensity
-- real-time-component-models/Delphi_ExtendedDeltaDensity
+- component-models/Delphi_DeltaDensity_PackageDefaults
+- real-time-component-models/Delphi_DeltaDensity_PackageDefaults
 seasons:
 - 2010/2011
 - 2011/2012
@@ -29,10 +28,7 @@ seasons:
 - 2015/2016
 - 2016/2017
 - 2017/2018
-- 2018/2019
-- 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: Uses kernel conditional density estimation (using training seasons) to model
   the week-on-week change in wILI, conditioned on features of recent observations.  Features
   are heuristically selected; parameters values are manually chosen using data from
@@ -41,8 +37,9 @@ methods: Uses kernel conditional density estimation (using training seasons) to 
   from the test season use mimicPastEpidataDF to approximate what the ILINet report
   for the forecast week looked like.  The code for generating these forecasts is available
   at https://github.com/cmu-delphi/epiforecast-R.
-data_inputs: ILINet, ILI-Nearby
+data_inputs: ILINet
 designated_model: false
-notes: '2018 re-run One model ID holding every round of this model: 49 real-time forecasts
-  and 263 forecasts not made in real time (FSN training backcasts). The per-round
-  flag is is_real_time in auxiliary-data/file-provenance.csv.'
+notes: '2017/18 version of Delphi_ExtendedDeltaDensity (FSN abbr DeltaDensity1) One model
+  ID holding every round of this model: 28 real-time forecasts and 232 forecasts not
+  made in real time (FSN training backcasts). The per-round flag is is_real_time in
+  auxiliary-data/file-provenance.csv.'
