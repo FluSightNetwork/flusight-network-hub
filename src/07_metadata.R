@@ -18,9 +18,10 @@ ids <- fread(file.path(SRC_DIR, "model_ids.csv"), na.strings = "")
 CV_DIR <- file.path(WORK_DIR, "convert")
 for (d in c("model-metadata", "auxiliary-data", "excluded_output")) dir.create(file.path(REPO_ROOT, d), showWarnings = FALSE)
 
-# ---- combine per-file logs ----------------------------------------------------------------------
+# ---- combine per-file logs (only files of the current file map) -----------------------------------
+fm_keys <- paste0(fm$model_id, "__", fm$origin_date, ".parquet")
 combine <- function(sub) {
-  fs <- list.files(file.path(CV_DIR, sub), full.names = TRUE)
+  fs <- file.path(CV_DIR, sub, intersect(list.files(file.path(CV_DIR, sub)), fm_keys))
   rbindlist(lapply(fs, function(f) as.data.table(read_parquet(f))), fill = TRUE)
 }
 stats <- combine("stats"); changes <- combine("changes"); excluded <- combine("excluded"); points <- combine("points")
@@ -44,7 +45,7 @@ message("wrote auxiliary-data/file-provenance.csv (", nrow(prov), " rows)")
 # ---- superseded training versions: kept unchanged (standardised source rows) ----------------------------
 sup <- fread(file.path(VALIDATION_DIR, "file-map-superseded.csv"))
 sup_rows <- rbindlist(lapply(seq_len(nrow(sup)), function(i) {
-  d <- as.data.table(read_parquet(file.path(WORK_DIR, "std", paste0(sup$blob[i], ".parquet"))))
+  d <- as.data.table(read_parquet(file.path(STD_DIR, paste0(sup$blob[i], ".parquet"))))
   d[, .(model_id = sup$model_id[i], origin_date = as.Date(sup$origin_date[i]), location, target, type, unit,
         bin_start_raw, bin_end_raw, value_raw, value, source_row = row_id, source_path = sup$path[i], source_blob = sup$blob[i],
         replaced_by_blob = sup$replaced_by_blob[i])]
@@ -102,6 +103,7 @@ write_meta <- function(id) {
   tag <- if (is_ens) sub("^FSNetwork-[A-Z]+_([0-9]{4}_[0-9]{2}).*$", "\\1", id) else NA
   b <- if (is_ens) builds[match(tag, builds$tag)] else NULL
   vv <- vers[version_id == id]
+  iv <- ids[dir %in% x$dir_key & !is.na(version_of)]
   m <- NULL
   for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k]); if (!is.null(m)) break }
   if (is.null(m)) { cand <- unique(x$dir_key); for (cl in c("component-models", "real-time-component-models",
@@ -125,8 +127,9 @@ write_meta <- function(id) {
     model_contributors = lapply(members, function(n) list(name = n)),
     real_time_seasons = seasons_of(f[is_real_time == TRUE, season]),
     fsn_ensemble_component_seasons = if (!is_ens && nrow(ens_comp[model_id == id])) seasons_of(ens_comp[model_id == id, season]) else NULL,
-    version_of = if (nrow(vv)) ids[dir == vv$dir, realtime_id] else NULL,
-    version_note = if (nrow(vv)) vv$version_note else NULL,
+    # retrained models (model_versions.csv), or versions held in different source dirs (model_ids.csv)
+    version_of = if (nrow(vv)) ids[dir == vv$dir, realtime_id] else if (nrow(iv)) iv$version_of[1] else NULL,
+    version_note = if (nrow(vv)) vv$version_note else if (nrow(iv)) iv$version_note[1] else NULL,
     paired_model_id = pair_of(id),
     source_dirs = as.list(sort(unique(x$label))),
     seasons = seasons_of(f$season),
@@ -135,7 +138,7 @@ write_meta <- function(id) {
     methods = if (is.null(m$methods)) NULL else trimws(m$methods),
     data_inputs = paste(na.omit(unlist(m[c("data_source1", "data_source2")])), collapse = ", "),
     designated_model = FALSE,
-    notes = paste(c(if (nzchar(note)) note,
+    notes = paste(end_sentence(c(if (nzchar(note)) note,
                     if (is_rep) paste("REPAIRED copy of", sub("_repaired$", "", id), "(user decision 2026-11-23: keep original and revised).",
                                       "FSN's stacking code joined component bins on start AND end, so where components label the last week of the year",
                                       "differently (week 52, or 53 in 2014/15: [52, 1) vs [52, 53)) some components' probability for that bin was dropped.",
@@ -144,7 +147,7 @@ write_meta <- function(id) {
                     kind_note,
                     if (id == "FluSight-unweighted_avg") paste("CDC's unweighted average of FluSight submissions. 2015/16-2017/18 from FSN's copies;",
                       "2018/19-2019/20 from CDC's originals in cdcepi/FluSight-forecasts (CC BY 4.0). FSN's 2016/17-2017/18 copies are",
-                      "byte-identical to CDC's; FSN's 2015/16 copies use the one-decimal bins, unlike CDC's 2015/16 originals.")),
+                      "byte-identical to CDC's; FSN's 2015/16 copies use the one-decimal bins, unlike CDC's 2015/16 originals."))),
                   collapse = " "))
   out <- Filter(function(v) !is.null(v) && !(length(v) == 1 && is.na(v)), out)
   write_yaml(out, file.path(REPO_ROOT, "model-metadata", paste0(id, ".yml")), handlers = list(
@@ -152,6 +155,7 @@ write_meta <- function(id) {
   data.table(model_id = id, has_source_metadata = !is.null(m))
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a
+end_sentence <- function(x) ifelse(grepl("[.!?]$", x), x, paste0(x, "."))
 unlink(list.files(file.path(REPO_ROOT, "model-metadata"), pattern = "\\.yml$", full.names = TRUE))
 mm <- rbindlist(lapply(sort(unique(fm$model_id)), write_meta))
 cat("model metadata files:", nrow(mm), " without source metadata.txt:", mm[has_source_metadata == FALSE, .N], "\n")

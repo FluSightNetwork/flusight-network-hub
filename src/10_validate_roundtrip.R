@@ -1,6 +1,6 @@
 # Step 10a: round-trip test. Proves the hub's pmf values are the source values, file by file.
 #
-# Independent of steps 03-04: re-reads every source file straight from git and maps it with
+# Independent of steps 03 and 05 (standardise, convert): re-reads every source file straight from git and maps it with
 # its own (simpler) label logic. For each selected source file:
 #   - every source Bin row maps to exactly one hub pmf row, or to the excluded log;
 #   - hub rows with no source row are errors;
@@ -37,7 +37,7 @@ check_one <- function(i) {
   src[, horizon := suppressWarnings(as.integer(substr(target, 1, 1)))]
   src[!grepl("wk ahead", target), horizon := NA_integer_]
   b <- trimws(src$bin_start_incl)
-  wk <- src$target %in% c("Season onset", "Season peak week")
+  wk <- src$target %in% WEEK_TARGETS
   id <- character(nrow(src))
   id[!wk] <- formatC(round(as.numeric(b[!wk]), 1), format = "f", digits = 1)
   y0 <- as.integer(substr(season_of(origin), 1, 4))
@@ -54,7 +54,7 @@ check_one <- function(i) {
     stopifnot(src[!is.na(wk_label) & wk_label %in% rv$bin_label, .N] == nrow(rv))
   }
 
-  hub <- as.data.table(read_parquet(r$output_file))
+  hub <- as.data.table(read_parquet(file.path(REPO_ROOT, r$output_file)))
   hp <- hub[output_type == "pmf"]
   ch <- changes[.(r$model_id, origin)][!is.na(location)]
   ex <- excluded[.(r$model_id, origin)][!is.na(location)]
@@ -89,7 +89,7 @@ check_one <- function(i) {
 t0 <- Sys.time()
 res <- rbindlist(mclapply(seq_len(nrow(fm)), function(i) tryCatch(check_one(i), error = function(e)
   data.table(model_id = fm$model_id[i], origin_date = as.Date(fm$origin_date[i]), error = conditionMessage(e), ok = FALSE)),
-  mc.cores = max(1L, detectCores() - 2L)), fill = TRUE)
+  mc.cores = N_CORES), fill = TRUE)
 message("checked ", nrow(res), " files in ", round(difftime(Sys.time(), t0, units = "mins"), 1), " min")
 res[is.na(ok) | ok == TRUE, ok := src_rows_unmatched == 0 & hub_rows_without_source == 0 & !duplicate_keys &
       unchanged_not_identical == 0 & renorm_max_err <= 1e-12 & median_mismatch == 0 &
@@ -99,7 +99,8 @@ res[is.na(ok) | ok == TRUE, ok := src_rows_unmatched == 0 & hub_rows_without_sou
 dups <- fm[!is.na(duplicate_of) & duplicate_of != ""]
 dups[, `:=`(dup_model = sub(" .*$", "", duplicate_of), dup_origin = sub("^.* ", "", duplicate_of))]
 dups[, dup_file := sprintf("model-output/%s/%s-%s.parquet", dup_model, dup_origin, dup_model)]
-dups[, identical_bytes := if (.N) md5sum(output_file) == md5sum(dup_file) else logical()]
+md5 <- function(f) unname(md5sum(file.path(REPO_ROOT, f)))           # NA if the file is missing
+dups[, identical_bytes := { a <- md5(output_file); b <- md5(dup_file); !is.na(a) & !is.na(b) & a == b }]
 
 fwrite_csv(res, "roundtrip.csv")
 fwrite_csv(dups[, .(model_id, origin_date, output_file, duplicate_of, dup_file, identical_bytes)], "duplicate-check.csv")

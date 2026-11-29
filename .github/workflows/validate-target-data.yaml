@@ -25,15 +25,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Branches without target data (e.g. config-only PRs) have nothing to validate.
+      # Branches without target data (e.g. config-only PRs) have nothing to validate. Target data
+      # without the validation script is an error, not a skip.
       - name: Check for target data
         id: check
         run: |
-          if [ -d target-data ] && [ -f src/10_validate_target_data.R ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No target data or validation script in this branch; skipping."
+          if [ ! -d target-data ]; then
+            echo "::notice::No target data in this branch; skipping."
             echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ ! -f src/10_validate_target_data.R ]; then
+            echo "::error::target-data/ exists but src/10_validate_target_data.R is missing."
+            exit 1
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: r-lib/actions/setup-r@v2

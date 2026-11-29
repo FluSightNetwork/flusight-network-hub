@@ -38,6 +38,6 @@ methods: 'The DBM combines an SIR model with a flexible discrepancy function in 
 data_inputs: ILI Net
 designated_model: false
 notes: '2017/18 FSN ensemble component (in FSN''s 2017/18 weights; models-for-2017-2018.csv
-  of 2018-10-17 marks it FALSE) One model ID holding every round of this model: 28
+  of 2018-10-17 marks it FALSE). One model ID holding every round of this model: 28
   real-time forecasts and 232 forecasts not made in real time (FSN training backcasts).
   The per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

@@ -88,13 +88,11 @@ st[target != "season peak perc" & valid != "none",
    obs_id := format(mmwr_week_end(ifelse(as.integer(valid) >= 30L, y0, y0 + 1L), as.integer(valid)))]
 st[target != "season peak perc" & valid == "none", obs_id := "none"]
 st[target == "season peak perc", obs_id := sprintf("%.1f", pmin(floor(as.numeric(valid) * 10 + 1e-9) / 10, 13))]
-st[, season := sub("/", "/", season)]
 
 sea_tasks <- tasks[target != "ili perc"]
 sea <- merge(sea_tasks, st[, .(season, location, target, obs_id)], by = c("season", "location", "target"))
 ids_for <- function(s, tg) if (tg == "season peak perc") ILI_BINS else wk_ids[season == s & target == tg, output_type_id]
 sea_pmf <- sea[, .(output_type_id = ids_for(season, target)), by = .(season, origin_date, location, target, horizon, target_end_date, obs_id)]
-missing_obs <- sea[!obs_id %in% c(ids_for(season[1], target[1])), .N]
 sea_pmf[, `:=`(output_type = "pmf", oracle_value = as.numeric(output_type_id == obs_id))]
 bad <- sea_pmf[, .(s = sum(oracle_value)), by = .(origin_date, location, target)][s != 1]
 if (nrow(bad)) { print(head(bad)); stop("seasonal oracle: observed value not among the hub's bins") }

@@ -15,7 +15,7 @@
 #   cdcepi/FluSight-forecasts), real-time by the same cutoff rule.
 # Ensembles: one model ID per method per FSN pre-season build, FSNetwork-<ABBR>_<YYYY_YY>
 #   (src/ensemble_builds.csv): the build's leave-one-season-out cv files plus that season's real-time
-#   files. Repaired copies (_repaired) are added by step 05.
+#   files. Repaired copies (_repaired) are added by step 04.
 #
 # Outputs (committed):
 #   validation/file-map.csv              one row per (model_id, origin_date): the selected source version
@@ -53,8 +53,18 @@ classify <- function(dt) {
     collection == "component-models", "train_component",
     collection == "cv-ensemble-models", "train_cv",
     default = "unknown")]
+  # Commit dates are the author's local calendar date. The cutoff rule compares these dates; in this
+  # source the author date equals the commit date for every real-time file.
   dt[, date := as.Date(substr(author_date, 1, 10))]
+  dt[, ts := as.numeric(parse_git_time(author_date))]      # exact time, for ordering versions
   dt[]
+}
+
+# parsed file metadata from the history table, attached to a (path, blob) list (e.g. from ls_tree)
+META_COLS <- c("path", "blob", "collection", "dir", "dir_key", "tier", "ew", "ew_year", "origin_date",
+               "season", "year_corrected", "week_rolled_over", "first_date", "lag_days")
+with_meta <- function(d, extra = character(), ...) {
+  merge(d, unique(v[, c(META_COLS, extra), with = FALSE]), by = c("path", "blob"), ...)
 }
 
 # versions reachable only through unmerged pull requests (user decision: include real-time ones, flagged)
@@ -128,7 +138,6 @@ rt[, tier_rank := fcase(tier == "rt_submission", 1L,
                         tier %in% c("rt_ensemble_archive", "rt_submission_archive"), 3L,
                         default = 4L)]
 rt[, cutoff := origin_date + DUE_DAYS + GRACE_DAYS]
-rt[, ts := as.numeric(as.POSIXct(substr(author_date, 1, 19), format = "%Y-%m-%dT%H:%M:%S", tz = "UTC"))]
 
 select_rt <- function(g) {
   if (g$dir_key[1] == "FluSight_unweighted_avg") {
@@ -143,12 +152,12 @@ select_rt <- function(g) {
   pick[, selection := fifelse(best == 1L, "submitted file: last version by cutoff", "last version by cutoff")]
   pick
 }
-rt_sel <- rt[, select_rt(.SD), by = .(model_id, origin_date), .SDcols = names(rt)]
+rt_sel <- rt[, select_rt(.SD), by = .(model_id, origin_date), .SDcols = setdiff(names(rt), c("model_id", "origin_date"))]
 rt_sel[, record := "real-time"]
 
 # rounds with no version committed by the cutoff are not real-time
 rt_late <- fsetdiff(unique(rt[, .(model_id, origin_date)]), rt_sel[, .(model_id, origin_date)])
-rt_late <- merge(rt_late, rt[, .(first_commit = min(date), path = path[which.min(date)], blob = blob[which.min(date)],
+rt_late <- merge(rt_late, rt[, .(first_commit = min(date), path = path[which.min(ts)], blob = blob[which.min(ts)],
                                  tier = tier[1], dir_key = dir_key[1], cutoff = cutoff[1]), by = .(model_id, origin_date)],
                  by = c("model_id", "origin_date"))
 
@@ -179,8 +188,7 @@ TRAIN_USE_FINAL_DIRS <- c("ReichLab_kcde_backfill_none", "ReichLab_kcde_backfill
 final_paths <- paste0("model-forecasts/component-models/", TRAIN_USE_FINAL_DIRS)
 final_tree <- ls_tree(SOURCE_MASTER_SHA, final_paths)
 final_tree[, src := "final master version (exception to pin)"]
-pin_tree <- rbind(pin_tree[!startsWith(path, paste0(final_paths[1], "/")) & !startsWith(path, paste0(final_paths[2], "/"))],
-                  final_tree)
+pin_tree <- rbind(pin_tree[!dirname(path) %in% final_paths], final_tree)
 
 # dirs absent at the pin: take their last state (tree just before they were deleted)
 train_dirs <- unique(v[tier %in% c("train_component", "train_cv"), .(collection, dir)])
@@ -190,13 +198,13 @@ last_state <- rbindlist(lapply(seq_len(nrow(gone_dirs)), function(i) {
   p <- sprintf("model-forecasts/%s/%s", gone_dirs$collection[i], gone_dirs$dir[i])
   dels <- hist[status == "D" & source_refs == "branches_tags" & startsWith(path, paste0(p, "/"))]
   # commit that deleted the most files from this dir = the removal commit
-  rm_commit <- dels[, .N, by = .(commit, commit_date)][order(-N, commit_date)][1, commit]
+  rm_commit <- dels[, .N, by = .(commit, t = parse_git_time(commit_date))][order(-N, t)][1, commit]
   if (!is.na(rm_commit)) {
     st <- ls_tree(paste0(rm_commit, "^"), p)
     st[, `:=`(src = "last state before removal", removal_commit = rm_commit)]
   } else {
     # never deleted (lives only on a side branch): state at the last commit that touched it
-    last_c <- hist[source_refs == "branches_tags" & startsWith(path, paste0(p, "/"))][order(-commit_date)][1, commit]
+    last_c <- hist[source_refs == "branches_tags" & startsWith(path, paste0(p, "/"))][order(-parse_git_time(commit_date))][1, commit]
     st <- ls_tree(last_c, p)
     st[, `:=`(src = "last state (side branch only)", removal_commit = NA_character_)]
   }
@@ -204,11 +212,8 @@ last_state <- rbindlist(lapply(seq_len(nrow(gone_dirs)), function(i) {
 }), fill = TRUE)
 
 tr <- rbind(pin_tree, last_state, fill = TRUE)
-tr <- tr[startsWith(basename(path), "EW") | grepl("EW0*[0-9]{1,2}[-_][0-9]{4}", basename(path))]
-# attach parsed metadata from the history table (path+blob)
-tr <- merge(tr, unique(v[, .(path, blob, collection, dir, dir_key, tier, ew, ew_year, origin_date,
-                             season, year_corrected, week_rolled_over, first_date, lag_days, train_id, realtime_id, id_note)]),
-            by = c("path", "blob"), all.x = TRUE)
+tr <- tr[startsWith(basename(path), "EW") | grepl(EW_REGEX, basename(path))]
+tr <- with_meta(tr, c("train_id", "realtime_id", "id_note"), all.x = TRUE)
 # (cv-ensemble files are taken per build, below, not from the pin)
 tr <- tr[!startsWith(path, "model-forecasts/cv-ensemble-models/")]
 tr_unmatched <- tr[is.na(origin_date)]   # excluded dirs / invalid weeks / not in history table
@@ -216,15 +221,15 @@ tr <- tr[!is.na(origin_date) & !is.na(train_id)]
 tr[, model_id := train_id]
 tr[, record := fifelse(tier == "train_cv", "cross-validated", "training")]
 # commit/date of the selected blob at that path (first commit introducing it)
-first_commit <- v[, .SD[which.min(date)], by = .(path, blob), .SDcols = c("commit", "author_date", "date")]
+first_commit <- v[, .SD[which.min(ts)], by = .(path, blob), .SDcols = c("commit", "author_date", "date", "ts")]
 tr <- merge(tr, first_commit, by = c("path", "blob"), all.x = TRUE)
-tr[, selection := fcase(src == "pin", "state at training pin", src %like% "exception", src, default = src)]
+tr[, selection := fifelse(src == "pin", "state at training pin", src)]
 
 # within a model_id, two paths may map to the same round (renamed files): keep one, log the rest
 tr[, n_paths := .N, by = .(model_id, origin_date)]
 tr_dupround <- tr[n_paths > 1]
-setorder(tr, model_id, origin_date, -date)
-tr_sel <- tr[, .SD[1], by = .(model_id, origin_date)]
+setorder(tr, model_id, origin_date, -ts)
+tr_sel <- unique(tr, by = c("model_id", "origin_date"))
 
 # ---- ENSEMBLES: one model ID per method per FSN pre-season build (src/ensemble_builds.csv) ------------
 # FSNetwork-<ABBR>_<YYYY_YY> = the build's leave-one-season-out cv files (cv-ensemble-models/ in the
@@ -234,20 +239,18 @@ tr_sel <- tr[, .SD[1], by = .(model_id, origin_date)]
 STALE_DAYS <- 2L
 cv_build <- rbindlist(lapply(seq_len(nrow(builds)), function(i) {
   b <- builds[i]
-  lg <- git("log", "--format=@%H %cI", "--name-only", b$cv_commit, "--", "model-forecasts/cv-ensemble-models")
+  lg <- git("log", "--format=@%H %ct", "--name-only", b$cv_commit, "--", "model-forecasts/cv-ensemble-models")
   hd <- cumsum(startsWith(lg, "@"))
   lm <- data.table(path = lg, h = lg[match(hd, hd)])[!startsWith(path, "@") & nzchar(path)]
   lm <- lm[!duplicated(path)]                                   # newest first: last commit touching each path
-  lm[, last_modified := as.POSIXct(substr(sub("^@\\S+ ", "", h), 1, 19), format = "%Y-%m-%dT%H:%M:%S", tz = "UTC")]
-  st <- ls_tree(b$cv_commit, "model-forecasts/cv-ensemble-models")[grepl("EW0*[0-9]{1,2}[-_][0-9]{4}", basename(path))]
+  lm[, last_modified := as.POSIXct(as.numeric(sub("^@\\S+ ", "", h)), origin = "1970-01-01", tz = "UTC")]
+  st <- ls_tree(b$cv_commit, "model-forecasts/cv-ensemble-models")[grepl(EW_REGEX, basename(path))]
   st <- merge(st, lm[, .(path, last_modified)], by = "path", all.x = TRUE)
   t_build <- as.POSIXct(git("show", "-s", "--format=%ct", b$cv_commit) |> as.numeric(), origin = "1970-01-01", tz = "UTC")
   st[, `:=`(build_season = b$season, tag = b$tag, cv_commit = b$cv_commit,
             stale = as.numeric(difftime(t_build, last_modified, units = "days")) > STALE_DAYS)]
 }))
-cv_build <- merge(cv_build, unique(v[tier == "train_cv", .(path, blob, collection, dir, dir_key, tier, ew, ew_year, origin_date,
-                                                           season, year_corrected, week_rolled_over, first_date, lag_days)]),
-                  by = c("path", "blob"), all.x = TRUE)
+cv_build <- with_meta(cv_build, all.x = TRUE)
 stopifnot(!anyNA(cv_build$origin_date), all(cv_build$dir_key %in% ens_ids$dir_key), all(cv_build$season < cv_build$build_season))
 cv_stale <- cv_build[stale == TRUE]
 cv_build <- merge(cv_build[stale == FALSE], first_commit, by = c("path", "blob"), all.x = TRUE)
@@ -277,18 +280,16 @@ pre <- rbindlist(lapply(which(vers$backcasts == "before_retrain"), function(i) {
   st <- ls_tree(paste0(vers$retrain_commit[i], "^"), paste0("model-forecasts/component-models/", vers$dir[i]))
   st[, `:=`(src = paste0("state before retraining commit ", substr(vers$retrain_commit[i], 1, 7)), version_id = vers$version_id[i])]
 }))
-pre <- pre[grepl("EW0*[0-9]{1,2}[-_][0-9]{4}", basename(path))]
-pre <- merge(pre, unique(v[, .(path, blob, collection, dir, dir_key, tier, ew, ew_year, origin_date, season, year_corrected,
-                               week_rolled_over, first_date, lag_days, realtime_id)]), by = c("path", "blob"))
+pre <- with_meta(pre[grepl(EW_REGEX, basename(path))], "realtime_id")
 pre <- merge(pre, first_commit, by = c("path", "blob"), all.x = TRUE)
 pre[, `:=`(model_id = version_id, record = "training", selection = src, from_unmerged_pr = FALSE)]
-setorder(pre, model_id, origin_date, -date)
-pre <- pre[, .SD[1], by = .(model_id, origin_date)]
+setorder(pre, model_id, origin_date, -ts)
+pre <- unique(pre, by = c("model_id", "origin_date"))
 
 # late real-time files (first committed after the cutoff): last version, best tier
 late <- rt[paste(model_id, origin_date) %in% rt_late[, paste(model_id, origin_date)] & dir_key %in% comp_dirs]
 setorder(late, model_id, origin_date, tier_rank, -ts)
-late <- late[, .SD[1], by = .(model_id, origin_date)]
+late <- unique(late, by = c("model_id", "origin_date"))
 late[, `:=`(record = "late", selection = "not real-time: first committed after cutoff (due date + 3 days); used only where no other version exists")]
 
 # assign model IDs: real-time and late rows by season; pinned training rows to the latest version
@@ -310,8 +311,8 @@ c_late <- assign_id(late, TRUE)
 
 cand <- rbind(c_rt[, pref := 1L], c_tr[, pref := 2L], pre[, pref := 2L], c_late[, pref := 3L], fill = TRUE)
 setorder(cand, model_id, origin_date, pref)
-comp_sel <- cand[, .SD[1], by = .(model_id, origin_date)]
-rest <- cand[, .SD[-1], by = .(model_id, origin_date)]
+comp_sel <- unique(cand, by = c("model_id", "origin_date"))
+rest <- cand[duplicated(cand, by = c("model_id", "origin_date"))]
 rest <- merge(rest, comp_sel[, .(model_id, origin_date, sel_blob = blob, sel_record = record)], by = c("model_id", "origin_date"))
 superseded <- rest[record == "training" & blob != sel_blob & sel_record == "real-time"]
 comp_ns <- rest[!(record == "training" & blob != sel_blob & sel_record == "real-time")]
@@ -321,7 +322,7 @@ comp_ns[, reason := fcase(blob == sel_blob, paste("identical copy of the selecte
 
 # ---- FluSight-unweighted_avg 2018/19-2019/20 from CDC's repository ---------------------------------
 CDC_DIRS <- c("2018-2019/UnwghtAvg", "2019-2020/UnwghtAvg")
-lg <- git_cdc("log", CDC_MASTER_SHA, "--format=C %H %aI", "--raw", "--no-abbrev", "--", CDC_DIRS)
+lg <- git_cdc("log", CDC_MASTER_SHA, "--format=C %H %aI", "--raw", "--no-abbrev", "--no-renames", "--", CDC_DIRS)
 cdc_hist <- rbindlist(lapply(split(lg, cumsum(startsWith(lg, "C "))), function(x) {
   h <- strsplit(x[1], " ", fixed = TRUE)[[1]]; r <- x[startsWith(x, ":")]
   if (!length(r)) return(NULL)
@@ -331,10 +332,11 @@ cdc_hist <- rbindlist(lapply(split(lg, cumsum(startsWith(lg, "C "))), function(x
 cdc_hist <- cdc_hist[status %in% c("A", "M") & grepl("\\.csv$", path)]
 cdc_hist[, `:=`(ew = as.integer(sub("^EW([0-9]+)[-_].*$", "\\1", basename(path))), y0 = as.integer(substr(path, 1, 4)))]
 cdc_hist[, origin_date := mmwr_week_end(ifelse(ew >= 30L, y0, y0 + 1L), ew)]
-cdc_hist[, `:=`(date = as.Date(substr(author_date, 1, 10)), cutoff = origin_date + DUE_DAYS + GRACE_DAYS)]
+cdc_hist[, `:=`(date = as.Date(substr(author_date, 1, 10)), cutoff = origin_date + DUE_DAYS + GRACE_DAYS,
+                ts = as.numeric(parse_git_time(author_date)))]
 cdc_hist[, first_date := min(date), by = path]
-setorder(cdc_hist, origin_date, -author_date)
-cdc_sel <- cdc_hist[date <= cutoff, .SD[1], by = origin_date]
+setorder(cdc_hist, origin_date, -ts)
+cdc_sel <- unique(cdc_hist[date <= cutoff], by = "origin_date")
 stopifnot(nrow(cdc_sel) == uniqueN(cdc_hist$origin_date))      # every CDC file was committed in time
 cdc_sel[, `:=`(model_id = "FluSight-unweighted_avg", record = "real-time", season = season_of(origin_date),
                week_rolled_over = FALSE, from_unmerged_pr = FALSE, tier = "cdc_flusight_forecasts", dir_key = "UnwghtAvg",
@@ -386,9 +388,6 @@ post_pin[, change := fcase(is.na(pin_blob), "added after pin", is.na(master_blob
                            default = "edited after pin")]
 post_pin[basename(dirname(path)) %in% TRAIN_USE_FINAL_DIRS, change := paste(change, "(final version used)")]
 post_pin[!basename(dirname(path)) %in% TRAIN_USE_FINAL_DIRS, change := paste(change, "(pinned version used)")]
-
-pr_only_blobs <- setdiff(hist[source_refs == "pull_only" & status != "D", blob],
-                         hist[source_refs == "branches_tags", blob])
 
 review <- rbind(
   fm[year_corrected == TRUE, .(item = "wrong year in file name (corrected)", model_id, origin_date, path,

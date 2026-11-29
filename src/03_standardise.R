@@ -13,9 +13,7 @@ stopifnot_source()
 suppressPackageStartupMessages({ library(arrow); library(parallel) })
 
 fm <- fread(file.path(VALIDATION_DIR, "file-map.csv"))
-STD_DIR <- file.path(WORK_DIR, "std"); dir.create(STD_DIR, showWarnings = FALSE)
 EXPECTED_COLS <- c("location", "target", "type", "unit", "bin_start_incl", "bin_end_notincl", "value")
-WEEK_TARGETS <- c("Season onset", "Season peak week")
 ILI_TARGETS <- c("1 wk ahead", "2 wk ahead", "3 wk ahead", "4 wk ahead", "Season peak percentage")
 NA_STRINGS <- c("NA", "NaN", "", "nan", "null", "NULL")
 
@@ -83,7 +81,7 @@ done <- sub("\\.parquet$", "", list.files(STD_DIR))
 message(length(blobs), " distinct blobs; ", length(intersect(blobs, done)), " already standardised")
 t0 <- Sys.time()
 prof <- rbindlist(mclapply(blobs, function(b) tryCatch(standardise(b), error = function(e)
-  data.table(blob = b, error = conditionMessage(e))), mc.cores = max(1L, detectCores() - 2L)), fill = TRUE)
+  data.table(blob = b, error = conditionMessage(e))), mc.cores = N_CORES), fill = TRUE)
 message("standardised in ", round(difftime(Sys.time(), t0, units = "mins"), 1), " min")
 if ("error" %in% names(prof) && prof[!is.na(error), .N]) { print(prof[!is.na(error)]); stop("standardisation errors") }
 
@@ -104,14 +102,11 @@ cmp_one <- function(a, b) {
              max_abs_diff = suppressWarnings(max(abs(m$value.x - m$value.y), na.rm = TRUE)))
 }
 standardise_tbl <- function(blob) {
-  f <- file.path(STD_DIR, paste0(blob, ".parquet"))
-  if (!file.exists(f) || !"src_header" %in% names(read_parquet(f, as_data_frame = FALSE))) {
-    unlink(f); standardise(blob)
-  }
-  as.data.table(read_parquet(f))
+  standardise(blob)                                # (re)builds the cached table if missing or stale
+  as.data.table(read_parquet(file.path(STD_DIR, paste0(blob, ".parquet"))))
 }
 pp_cmp <- rbindlist(mclapply(seq_len(nrow(pp)), function(i) cbind(pp[i, .(path, pin_blob, master_blob)],
-                    cmp_one(pp$pin_blob[i], pp$master_blob[i])), mc.cores = max(1L, detectCores() - 2L)))
+                    cmp_one(pp$pin_blob[i], pp$master_blob[i])), mc.cores = N_CORES))
 fwrite_csv(pp_cmp, "post-pin-compare.csv")
 
 # ---- summary ---------------------------------------------------------------------------------

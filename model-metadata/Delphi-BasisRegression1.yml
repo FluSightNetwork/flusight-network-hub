@@ -1,5 +1,5 @@
 team_abbr: Delphi
-model_abbr: BasisRegression_PD
+model_abbr: BasisRegression1
 team_name: Delphi
 model_name: Basis Regression (epiforecast package defaults)
 model_contributors:
@@ -14,6 +14,10 @@ real_time_seasons:
 - 2017/2018
 fsn_ensemble_component_seasons:
 - 2017/2018
+version_of: Delphi-BasisRegression
+version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults
+  (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-BasisRegression
+  component of FSN''s 2017/18 ensemble.'
 source_dirs:
 - component-models/Delphi_BasisRegression_PackageDefaults
 - real-time-component-models/Delphi_BasisRegression_PackageDefaults
@@ -38,6 +42,6 @@ methods: Constructs a set of "pseudo-trajectories" by splicing together (a) the 
 data_inputs: ILINet
 designated_model: false
 notes: '2017/18 PackageDefaults version (backcasts + 2017/18 real-time; the 2017/18
-  ensemble component); separate ID per user decision One model ID holding every round
+  ensemble component); separate ID per user decision. One model ID holding every round
   of this model: 28 real-time forecasts and 232 forecasts not made in real time (FSN
   training backcasts). The per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

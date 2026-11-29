@@ -1,5 +1,5 @@
 team_abbr: Delphi
-model_abbr: EmpiricalTraj_PD
+model_abbr: EmpiricalTraj1
 team_name: Delphi
 model_name: Empirical Trajectories (epiforecast package defaults)
 model_contributors:
@@ -14,6 +14,10 @@ real_time_seasons:
 - 2017/2018
 fsn_ensemble_component_seasons:
 - 2017/2018
+version_of: Delphi-EmpiricalTraj
+version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults
+  (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-EmpiricalTraj
+  component of FSN''s 2017/18 ensemble.'
 source_dirs:
 - component-models/Delphi_EmpiricalTrajectories_PackageDefaults
 - real-time-component-models/Delphi_EmpiricalTrajectories_PackageDefaults
@@ -35,6 +39,6 @@ methods: Models the test season's trajectory as a duplicate of a randomly, equip
   for generating these forecasts is available at https://github.com/cmu-delphi/epiforecast-R.
 data_inputs: ILINet
 designated_model: false
-notes: '2017/18 version One model ID holding every round of this model: 28 real-time
+notes: '2017/18 version. One model ID holding every round of this model: 28 real-time
   forecasts and 232 forecasts not made in real time (FSN training backcasts). The
   per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

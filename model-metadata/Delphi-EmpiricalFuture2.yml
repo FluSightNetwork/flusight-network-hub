@@ -1,5 +1,5 @@
 team_abbr: Delphi
-model_abbr: EmpiricalFuture
+model_abbr: EmpiricalFuture2
 team_name: Delphi
 model_name: Empirical Futures (epiforecast package defaults)
 model_contributors:
@@ -17,6 +17,10 @@ real_time_seasons:
 fsn_ensemble_component_seasons:
 - 2018/2019
 - 2019/2020
+version_of: Delphi-EmpiricalFuture
+version_note: 'Version 2: Delphi''s 2018 re-run (backcasts 2010/11-2017/18 plus the
+  2018/19 and 2019/20 real-time forecasts). The Delphi-EmpiricalFuture component of
+  FSN''s 2018/19 and 2019/20 ensembles.'
 source_dirs:
 - component-models/Delphi_EmpiricalFutures
 - real-time-component-models/Delphi_EmpiricalFutures
@@ -42,6 +46,6 @@ methods: Models the remainder of the test season's trajectory as a duplicate of 
   forecasts is available at https://github.com/cmu-delphi/epiforecast-R.
 data_inputs: ILINet, ILI-Nearby
 designated_model: false
-notes: '2018 re-run One model ID holding every round of this model: 49 real-time forecasts
-  and 263 forecasts not made in real time (FSN training backcasts). The per-round
-  flag is is_real_time in auxiliary-data/file-provenance.csv.'
+notes: '2018 re-run. One model ID holding every round of this model: 49 real-time
+  forecasts and 263 forecasts not made in real time (FSN training backcasts). The
+  per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

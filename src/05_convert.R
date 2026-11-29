@@ -1,28 +1,39 @@
-# Steps 04-06: convert every file-map entry into a hubverse model-output parquet file.
+# Step 05: convert every file-map entry into a hubverse model-output parquet file.
 #
-# Per source file (already standardised by step 03):
-#   04 quality   per forecast (location x target): pmf sum within 1.5e-8 of 1 -> keep as is;
+# Per source file (standardised by step 03; repaired cv copies by step 04):
+#   quality      per forecast (location x target): pmf sum within 1.5e-8 of 1 -> keep as is;
 #                off by <= 0.1 -> divide by the sum (logged); off by > 0.1, any missing or negative
 #                bin value -> forecast excluded (rows written to excluded_output/, logged)
-#   05 medians   weekly `ili perc` only: left edge of the first bin whose cumulative probability
+#   medians      weekly `ili perc` only: left edge of the first bin whose cumulative probability
 #                (after renormalisation) reaches 0.5; the open 13-100 bin gives 13.0 (flagged)
-#   06 write     model-output/<model_id>/<origin_date>-<model_id>.parquet
+#   write        model-output/<model_id>/<origin_date>-<model_id>.parquet
 #
 # Source Point rows are not converted; they are kept unchanged for auxiliary-data/ (step 07).
 #
 # Outputs:
 #   model-output/**                                  (committed)
 #   .cache/work/convert/{changes,excluded,points,stats}/<model_id>__<origin>.parquet  (combined in step 07)
+# Both are cleared first (only the listed models' files when FSN_ONLY_MODELS=<id,id,...> is set), so
+# no file from an earlier run, such as a renamed or dropped model ID, survives.
 
 source("src/00_config.R")
 suppressPackageStartupMessages({ library(arrow); library(parallel) })
 
 fm <- load_file_map()
-if (nzchar(Sys.getenv("FSN_ONLY_MODELS"))) fm <- fm[model_id %in% strsplit(Sys.getenv("FSN_ONLY_MODELS"), ",")[[1]]]
-STD_DIR <- file.path(WORK_DIR, "std")
+only <- Sys.getenv("FSN_ONLY_MODELS")
+if (nzchar(only)) fm <- fm[model_id %in% strsplit(only, ",")[[1]]]
 OUT_DIR <- file.path(REPO_ROOT, "model-output")
 CV_DIR <- file.path(WORK_DIR, "convert")
-for (d in c("changes", "excluded", "points", "stats")) dir.create(file.path(CV_DIR, d), recursive = TRUE, showWarnings = FALSE)
+
+# clear earlier outputs (all models, or only the selected ones)
+in_scope <- function(model_ids) !nzchar(only) | model_ids %in% fm$model_id
+old_dirs <- list.dirs(OUT_DIR, recursive = FALSE)
+unlink(old_dirs[in_scope(basename(old_dirs))], recursive = TRUE)
+for (d in c("changes", "excluded", "points", "stats")) {
+  dir.create(file.path(CV_DIR, d), recursive = TRUE, showWarnings = FALSE)
+  old <- list.files(file.path(CV_DIR, d), full.names = TRUE)
+  unlink(old[in_scope(sub("__.*$", "", basename(old)))])
+}
 
 SUM_TOL <- 1.5e-8      # hubValidations sum-to-1 tolerance (sqrt(.Machine$double.eps))
 RENORM_MAX <- 0.1      # CDC 2015/16 rule
@@ -61,7 +72,7 @@ convert_one <- function(i) {
   stopifnot(nrow(b) == d[type == "Bin", .N])
   b[, output_type_id := fifelse(week_target, week_label_to_date(bin_label, origin), bin_label)]
 
-  # ---- 04 quality -------------------------------------------------------------------
+  # ---- quality -----------------------------------------------------------------------
   f <- b[, .(n_bins = .N, sum = sum(value), any_missing = any(is.na(value)), any_negative = any(value < 0, na.rm = TRUE)),
          by = .(location, target)]
   f[, dev := abs(sum - 1)]
@@ -84,14 +95,14 @@ convert_one <- function(i) {
   pmf <- b[, .(origin_date = origin, location, target = hub_target, horizon,
                output_type = "pmf", output_type_id, value, label_num = suppressWarnings(as.numeric(bin_label)), week_target)]
 
-  # ---- 05 medians (weekly ili perc only) ------------------------------------------------
+  # ---- medians (weekly ili perc only) ----------------------------------------------------
   ili <- pmf[target == "ili perc"]
   setorder(ili, location, horizon, label_num)
   med <- ili[, { cp <- cumsum(value); j <- which(cp >= 0.5 - 1e-12)[1]
                  .(value = label_num[j], open_bin = label_num[j] >= 13) }, by = .(location, horizon)]
   med[, `:=`(origin_date = origin, target = "ili perc", output_type = "median", output_type_id = NA_character_)]
 
-  # ---- 06 assemble & write ------------------------------------------------------------------
+  # ---- assemble & write ----------------------------------------------------------------------
   out <- rbind(pmf[, .(origin_date, location, target, horizon, output_type, output_type_id, value)],
                med[, .(origin_date, location, target, horizon, output_type, output_type_id, value)])
   out[, target_end_date := fifelse(is.na(horizon), as.Date(NA), origin_date + 7L * horizon)]
@@ -119,7 +130,7 @@ convert_one <- function(i) {
 t0 <- Sys.time()
 res <- mclapply(seq_len(nrow(fm)), function(i) tryCatch(convert_one(i), error = function(e)
   data.table(model_id = fm$model_id[i], origin_date = as.Date(fm$origin_date[i]), error = conditionMessage(e))),
-  mc.cores = max(1L, detectCores() - 2L))
+  mc.cores = N_CORES)
 res <- rbindlist(res, fill = TRUE)
 message("converted ", nrow(res), " files in ", round(difftime(Sys.time(), t0, units = "mins"), 1), " min")
 if ("error" %in% names(res) && res[!is.na(error), .N]) { print(res[!is.na(error)]); stop("conversion errors") }

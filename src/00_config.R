@@ -15,6 +15,7 @@ SOURCE_GIT <- Sys.getenv("FSN_SOURCE_GIT", file.path(REPO_ROOT, ".cache", "cdc-f
 
 # Intermediate (non-committed) build outputs
 WORK_DIR <- Sys.getenv("FSN_WORK_DIR", file.path(REPO_ROOT, ".cache", "work"))
+STD_DIR <- file.path(WORK_DIR, "std")   # standardised source tables (step 03; repaired copies from step 04)
 
 VALIDATION_DIR <- file.path(REPO_ROOT, "validation")
 SRC_DIR <- file.path(REPO_ROOT, "src")
@@ -28,23 +29,32 @@ CDC_GIT <- Sys.getenv("FSN_CDC_GIT", file.path(REPO_ROOT, ".cache", "FluSight-fo
 CDC_URL <- "https://github.com/cdcepi/FluSight-forecasts"
 CDC_MASTER_SHA <- "b1ac38304cf07d8cdae7f96d7e384a2201a292e7"     # master HEAD, 2026-05-08
 
-dir.create(WORK_DIR, recursive = TRUE, showWarnings = FALSE)
+dir.create(STD_DIR, recursive = TRUE, showWarnings = FALSE)
 dir.create(VALIDATION_DIR, recursive = TRUE, showWarnings = FALSE)
 
+N_CORES <- max(1L, parallel::detectCores() - 2L)   # mc.cores for the parallel steps
+
+# FSN's two week-valued targets (source target names)
+WEEK_TARGETS <- c("Season onset", "Season peak week")
+# Forecast-file week in a file name: "EWxx-YYYY", tolerating EW002-2020 and EW01_2010
+EW_REGEX <- "EW0*([0-9]{1,2})[-_]([0-9]{4})"
+
 # ---- git helpers ----------------------------------------------------------
-git <- function(..., stdout = TRUE) {
-  args <- c("--git-dir", SOURCE_GIT, ...)
-  out <- suppressWarnings(system2("git", shQuote(args), stdout = stdout, stderr = FALSE))
+git_at <- function(git_dir, ...) {
+  args <- c("--git-dir", git_dir, ...)
+  out <- suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = FALSE))
   status <- attr(out, "status")
   if (!is.null(status) && status != 0) stop("git failed: git ", paste(args, collapse = " "))
   out
 }
+git <- function(...) git_at(SOURCE_GIT, ...)
+git_cdc <- function(...) git_at(CDC_GIT, ...)
 
-git_cdc <- function(...) {
-  args <- c("--git-dir", CDC_GIT, ...)
-  out <- suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = FALSE))
-  status <- attr(out, "status")
-  if (!is.null(status) && status != 0) stop("git failed: git ", paste(args, collapse = " "))
+# git ISO 8601 timestamps (%aI/%cI: 2019-10-25T22:40:32+02:00 or 2017-12-18T21:21:52Z) -> POSIXct, honouring the offset
+parse_git_time <- function(x) {
+  x <- sub("Z$", "+0000", sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", x))
+  out <- as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
+  if (anyNA(out[!is.na(x)])) stop("unparsed git timestamp: ", x[!is.na(x) & is.na(out)][1])
   out
 }
 
@@ -87,9 +97,9 @@ season_of <- function(d) {
   ifelse(m >= 8L, sprintf("%d/%d", y, y + 1L), sprintf("%d/%d", y - 1L, y))
 }
 
-# Parse "EWxx-YYYY" (tolerating EW002-2020, EW01_2010) from a file name.
+# Parse "EWxx-YYYY" (see EW_REGEX) from a file name.
 parse_ew <- function(fname) {
-  m <- regmatches(fname, regexec("EW0*([0-9]{1,2})[-_]([0-9]{4})", fname))
+  m <- regmatches(fname, regexec(EW_REGEX, fname))
   data.table(
     ew = vapply(m, function(x) if (length(x)) as.integer(x[2]) else NA_integer_, 1L),
     ew_year = vapply(m, function(x) if (length(x)) as.integer(x[3]) else NA_integer_, 1L)
@@ -103,7 +113,7 @@ fwrite_csv <- function(x, name) {
   invisible(path)
 }
 
-# The full conversion set: file-map.csv plus repaired cv ensembles (step 05), if present.
+# The full conversion set: file-map.csv plus repaired cv ensembles (step 04), if present.
 load_file_map <- function() {
   fm <- fread(file.path(VALIDATION_DIR, "file-map.csv"))
   rp <- file.path(VALIDATION_DIR, "file-map-repaired.csv")

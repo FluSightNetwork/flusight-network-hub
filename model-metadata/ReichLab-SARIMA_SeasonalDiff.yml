@@ -1,5 +1,5 @@
 team_abbr: ReichLab
-model_abbr: SARIMA2
+model_abbr: SARIMA_SeasonalDiff
 team_name: ReichLab
 model_name: SARIMA model with seasonal differencing
 model_contributors:

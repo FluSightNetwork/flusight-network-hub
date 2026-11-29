@@ -11,14 +11,17 @@ R with data.table, arrow, hubAdmin, hubValidations, hubData, yaml, jsonlite.
 | `01_manifest.R` | every version of every forecast file in the source history → `validation/source-history.csv`, training pin |
 | `02_file_map.R` | which source version becomes each hub file (real-time preferred, then training, then late; model versions; cutoffs, exclusions) → `validation/file-map*.csv` |
 | `03_standardise.R` | extract and standardise each selected version; structure/quality profile |
-| `05_repair_cv.R` | repaired copies of the ensemble builds (week-52/53 stacking bug) |
-| `04_convert.R` | renormalise/exclude, compute medians, write `model-output/` (run after 05) |
+| `04_repair_cv.R` | repaired copies of the ensemble builds (week-52/53 stacking bug) |
+| `05_convert.R` | renormalise/exclude, compute medians, write `model-output/` (clears earlier output first) |
 | `07_metadata.R` | `model-metadata/`, `auxiliary-data/`, change and exclusion logs |
 | `fetch_ilinet.R`, `resolve_peak_week_ties.R`, `compute_truths.R` | ILINet snapshots, tie resolution, FSN truth definitions |
 | `08_target_data.R` | `target-data/` |
 | `09_config.R` | `hub-config/` |
 | `10_validate_roundtrip.R` | proves every hub value equals the source value (or its logged change) |
 | `10_validate_hubverse.R` | hubValidations on every file; hubData load check |
+
+The `10_validate_*` scripts are independent checks: run any of them, in any order, after the steps they check.
+Each exits with status 1 on failure.
 | `11_smoke_modelimportance.R` | modelimportance on hub data |
 | `diag_cv_ensembles.R` | diagnostic that reproduced FSN's cv ensembles and found the stacking bug |
 | `plot_coverage.R` | `validation/model-coverage.png`: weekly files per model ID and season |
