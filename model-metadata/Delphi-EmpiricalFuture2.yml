@@ -18,7 +18,9 @@ fsn_ensemble_component_seasons:
 - 2018/2019
 - 2019/2020
 version_of: Delphi-EmpiricalFuture
-version_note: 'Version 2: Delphi''s 2018 re-run (backcasts 2010/11-2017/18 plus the 2018/19 and 2019/20 real-time forecasts). The Delphi-EmpiricalFuture component of FSN''s 2018/19 and 2019/20 ensembles.'
+version_note: 'Version 2: Delphi''s 2018 re-run (backcasts 2010/11-2017/18 plus the
+  2018/19 and 2019/20 real-time forecasts). The Delphi-EmpiricalFuture component of
+  FSN''s 2018/19 and 2019/20 ensembles.'
 source_dirs:
 - component-models/Delphi_EmpiricalFutures
 - real-time-component-models/Delphi_EmpiricalFutures

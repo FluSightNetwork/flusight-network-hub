@@ -15,7 +15,9 @@ real_time_seasons:
 fsn_ensemble_component_seasons:
 - 2017/2018
 version_of: Delphi-EmpiricalTraj
-version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-EmpiricalTraj component of FSN''s 2017/18 ensemble.'
+version_note: 'Version 1: the 2017/18 version run with epiforecast package defaults
+  (backcasts 2010/11-2016/17 plus the 2017/18 real-time forecasts). The Delphi-EmpiricalTraj
+  component of FSN''s 2017/18 ensemble.'
 source_dirs:
 - component-models/Delphi_EmpiricalTrajectories_PackageDefaults
 - real-time-component-models/Delphi_EmpiricalTrajectories_PackageDefaults
