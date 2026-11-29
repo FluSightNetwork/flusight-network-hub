@@ -4,7 +4,8 @@
 #     this is an archive). Set FSN_VALIDATE_SAMPLE=<n> to validate a stratified sample instead.
 #   - hubData::connect_hub() + collect: row counts per model match the conversion stats.
 #
-# Output: validation/hubverse-validation.csv (one row per file: pass/fail and failing checks)
+# Output: validation/hubverse-validation.csv (one row per file: pass/fail and failing checks; a sample run
+# writes .cache/work/hubverse-validation-sample.csv instead). Exit status 1 on any failure.
 
 source("src/00_config.R")
 suppressPackageStartupMessages({ library(hubValidations); library(hubAdmin); library(hubData); library(dplyr); library(parallel) })
@@ -33,9 +34,9 @@ check_one <- function(f) {
              messages = paste(vapply(v[bad], function(x) conditionMessage(x), ""), collapse = " | "))
 }
 t0 <- Sys.time()
-res <- rbindlist(mclapply(files, check_one, mc.cores = max(1L, detectCores() - 2L)), fill = TRUE)
+res <- rbindlist(mclapply(files, check_one, mc.cores = N_CORES), fill = TRUE)
 message("validated in ", round(difftime(Sys.time(), t0, units = "mins"), 1), " min")
-fwrite_csv(res, if (n_sample > 0) "hubverse-validation-sample.csv" else "hubverse-validation.csv")
+if (n_sample > 0) fwrite(res, file.path(WORK_DIR, "hubverse-validation-sample.csv")) else fwrite_csv(res, "hubverse-validation.csv")
 
 cat("\n=== hubValidations ===\n")
 print(res[, .(files = .N, passed = sum(ok), failed = sum(!ok))])
@@ -49,5 +50,9 @@ exp <- stats[, .(pmf = sum(pmf_rows), median = sum(median_rows)), by = model_id]
 got <- dcast(counts, model_id ~ output_type, value.var = "n", fill = 0)
 cmp <- merge(exp, got, by = "model_id", all = TRUE, suffixes = c("_expected", "_hub"))
 cmp[, ok := pmf_expected == pmf_hub & median_expected == median_hub]
-cat("\nhubData load: models", nrow(cmp), " row counts match:", all(cmp$ok, na.rm = FALSE), "\n")
-if (!all(cmp$ok)) print(cmp[ok == FALSE | is.na(ok)])
+cmp[is.na(ok), ok := FALSE]                      # a model missing on either side
+cat("\nhubData load: models", nrow(cmp), " row counts match:", all(cmp$ok), "\n")
+if (!all(cmp$ok)) print(cmp[ok == FALSE])
+
+if (!cfg_ok || res[ok == FALSE, .N] > 0 || !all(cmp$ok)) quit(status = 1)
+cat("ALL CHECKS PASSED\n")

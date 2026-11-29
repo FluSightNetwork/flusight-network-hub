@@ -42,6 +42,6 @@ methods: Constructs a set of "pseudo-trajectories" by splicing together (a) the 
 data_inputs: ILINet
 designated_model: false
 notes: '2017/18 PackageDefaults version (backcasts + 2017/18 real-time; the 2017/18
-  ensemble component); separate ID per user decision One model ID holding every round
+  ensemble component); separate ID per user decision. One model ID holding every round
   of this model: 28 real-time forecasts and 232 forecasts not made in real time (FSN
   training backcasts). The per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

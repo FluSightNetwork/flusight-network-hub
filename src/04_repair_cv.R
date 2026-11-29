@@ -1,4 +1,4 @@
-# Step 05: build repaired copies of the cv ensembles (user decision 2026-11-23: keep original AND revised).
+# Step 04: build repaired copies of the cv ensembles (user decision 2026-11-23: keep original AND revised).
 #
 # FSN's scripts/stack_forecasts.R joined component files on bin start AND end. CU-BMA (the first
 # component) writes the week-52 bin as [52, 1); most models write [52, 53). So every other model's
@@ -10,7 +10,7 @@
 # FSN committed it; the script checks that the rebuild reproduces those other values (<= 1e-12).
 #
 # Outputs:
-#   .cache/work/std/repaired-<blob>.parquet       repaired standardised tables (input to step 04)
+#   .cache/work/std/repaired-<blob>.parquet       repaired standardised tables (input to step 05)
 #   validation/file-map-repaired.csv               file-map rows for FSNetwork-<ABBR>_<YYYY_YY>_repaired: every
 #                                                  file of the build (repaired cv files, unchanged cv files and the
 #                                                  season's real-time files), for builds where the repair changed a value
@@ -22,8 +22,6 @@ suppressPackageStartupMessages({ library(arrow); library(parallel) })
 
 fm <- fread(file.path(VALIDATION_DIR, "file-map.csv"))
 cv <- fm[record == "cross-validated"]
-STD_DIR <- file.path(WORK_DIR, "std")
-WEEK_TARGETS <- c("Season onset", "Season peak week")
 NONMATCH_TOL <- 1e-12
 
 show_csv <- function(commit, path) {
@@ -95,7 +93,7 @@ repair_one <- function(i) {
 t0 <- Sys.time()
 res <- mclapply(seq_len(nrow(cv)), function(i) tryCatch(repair_one(i), error = function(e)
   list(report = data.table(model_id = cv$model_id[i], origin_date = as.Date(cv$origin_date[i]), error = conditionMessage(e),
-                           repaired = FALSE), values = NULL)), mc.cores = max(1L, detectCores() - 2L))
+                           repaired = FALSE), values = NULL)), mc.cores = N_CORES)
 message("repaired in ", round(difftime(Sys.time(), t0, units = "mins"), 1), " min")
 report <- rbindlist(lapply(res, `[[`, "report"), fill = TRUE)
 values <- rbindlist(lapply(res, `[[`, "values"))
@@ -109,7 +107,7 @@ rep_models <- unique(changed$model_id)
 fmr <- merge(cv[model_id %in% rep_models], changed[, .(model_id, origin_date = as.IDate(origin_date), n_changed)],
              by = c("model_id", "origin_date"), all.x = TRUE)
 fmr[!is.na(n_changed), `:=`(blob = paste0("repaired-", blob),
-                            selection = paste(selection, "+ last-week bin repaired (src/05_repair_cv.R)"))]
+                            selection = paste(selection, "+ last-week bin repaired (src/04_repair_cv.R)"))]
 fmr[, n_changed := NULL]
 fmr <- rbind(fmr, fm[model_id %in% rep_models & record != "cross-validated"], fill = TRUE)   # the season's real-time files, unchanged
 fmr[, `:=`(model_id = paste0(model_id, "_repaired"), duplicate_of = NA_character_)]

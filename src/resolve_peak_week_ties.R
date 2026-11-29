@@ -2,13 +2,13 @@
 # FSN's truths (scores/target-multivals.csv) list several peak weeks where rounded wILI ties.
 # For each tie, take the week with the highest unrounded wILI in ILINet (Delphi Epidata API,
 # latest issue at the time of the query). Output: src/peak_week_ties.csv (committed input to step 08).
-source("src/00_config.R"); suppressPackageStartupMessages(library(jsonlite)); options(width = 220)
+source("src/00_config.R"); stopifnot_source(); suppressPackageStartupMessages(library(jsonlite)); options(width = 220)
 url <- paste0("https://api.delphi.cmu.edu/epidata/fluview/?regions=nat,", paste0("hhs", 1:10, collapse = ","),
               "&epiweeks=201030-202030")
 fv <- as.data.table(fromJSON(url)$epidata)
 fv[, location := fifelse(region == "nat", "US National", paste("HHS Region", sub("hhs", "", region)))]
 fv[, `:=`(ey = epiweek %/% 100L, ew = epiweek %% 100L)]
-tm <- fread(text = git("show", "refs/heads/master:scores/target-multivals.csv"))
+tm <- fread(text = git("show", paste0(SOURCE_MASTER_SHA, ":scores/target-multivals.csv")))
 setnames(tm, c("year", "cal_week", "season", "model_week", "location", "target", "valid"))
 pk <- tm[target == "Season peak week", .(valid = sort(unique(as.integer(valid)))), by = .(season, location)]
 ties <- pk[, .(weeks = list(valid), n = .N), by = .(season, location)][n > 1]

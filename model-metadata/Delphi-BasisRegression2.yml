@@ -47,6 +47,6 @@ methods: Constructs a set of "pseudo-trajectories" by splicing together (a) the 
   looked like.  The code for generating these forecasts is available at https://github.com/cmu-delphi/epiforecast-R.
 data_inputs: ILINet, ILI-Nearby
 designated_model: false
-notes: '2018 re-run; real-time 2018/19-2019/20 One model ID holding every round of
+notes: '2018 re-run; real-time 2018/19-2019/20. One model ID holding every round of
   this model: 49 real-time forecasts and 263 forecasts not made in real time (FSN
   training backcasts). The per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

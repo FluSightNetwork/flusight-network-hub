@@ -39,7 +39,7 @@ read_log <- function(rev_args) {
 hist_main <- read_log(c("--branches", "--tags"))
 hist_all <- read_log("--all")
 
-is_forecast <- function(p) startsWith(p, "model-forecasts/") & grepl("\\.csv$", p) & grepl("EW0*[0-9]{1,2}[-_][0-9]{4}", basename(p))
+is_forecast <- function(p) startsWith(p, "model-forecasts/") & grepl("\\.csv$", p) & grepl(EW_REGEX, basename(p))
 hist_main <- hist_main[is_forecast(path)]
 hist_all <- hist_all[is_forecast(path)]
 
@@ -60,7 +60,9 @@ hist[, collection := parts[[2]]]
 hist[, file := basename(path)]
 hist[, dir := sub("^model-forecasts/[^/]+/", "", dirname(path))]
 hist[, c("ew", "ew_year") := parse_ew(file)]
-setorder(hist, path, author_date, commit)
+hist[, t := parse_git_time(author_date)]
+setorder(hist, path, t, commit)
+hist[, t := NULL]
 fwrite_csv(hist, "source-history.csv")
 
 # ---- pin: the commit that rebuilt all cv-ensemble files on 2019-10-25 -------------

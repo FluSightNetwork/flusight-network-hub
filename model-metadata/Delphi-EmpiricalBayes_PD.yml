@@ -37,6 +37,6 @@ methods: 'Uses the Empirical Bayes method as described here: http://journals.plo
 data_inputs: ILINet
 designated_model: false
 notes: '2017/18 FSN ensemble component (in FSN''s 2017/18 weights); removed from master
-  later One model ID holding every round of this model: 28 real-time forecasts and
+  later. One model ID holding every round of this model: 28 real-time forecasts and
   232 forecasts not made in real time (FSN training backcasts). The per-round flag
   is is_real_time in auxiliary-data/file-provenance.csv.'

@@ -40,6 +40,6 @@ methods: An LSTM based deep learning predictor which learns patterns from histor
   filled in 2013EW52, were treated as missing, and filled by forward fill.
 data_inputs: ILINet
 designated_model: false
-notes: 'FSN weights files call it FluX-FluX_LSTM One model ID holding every round
+notes: 'FSN weights files call it FluX-FluX_LSTM. One model ID holding every round
   of this model: 21 real-time forecasts and 298 forecasts not made in real time (FSN
   training backcasts). The per-round flag is is_real_time in auxiliary-data/file-provenance.csv.'

@@ -41,7 +41,7 @@ methods: Uses kernel conditional density estimation (using training seasons) to 
   at https://github.com/cmu-delphi/epiforecast-R.
 data_inputs: ILINet
 designated_model: false
-notes: '2017/18 version of Delphi_ExtendedDeltaDensity (FSN abbr DeltaDensity1) One
+notes: '2017/18 version of Delphi_ExtendedDeltaDensity (FSN abbr DeltaDensity1). One
   model ID holding every round of this model: 28 real-time forecasts and 232 forecasts
   not made in real time (FSN training backcasts). The per-round flag is is_real_time
   in auxiliary-data/file-provenance.csv.'

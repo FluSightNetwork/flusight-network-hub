@@ -33,7 +33,7 @@ methods: The forecasting method uses basic empirical dynamic modeling to make pr
 data_inputs: ILI
 designated_model: false
 notes: 'not an FSN ensemble component (absent from FSN''s 2017/18 weights; marked
-  FALSE in models-for-2017-2018.csv) One model ID holding every round of this model:
+  FALSE in models-for-2017-2018.csv). One model ID holding every round of this model:
   0 real-time forecasts and 250 forecasts not made in real time (FSN training backcasts,
   and 3 real-time-folder files committed after the cutoff). The per-round flag is
   is_real_time in auxiliary-data/file-provenance.csv.'
