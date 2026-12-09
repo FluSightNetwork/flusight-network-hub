@@ -157,11 +157,11 @@ values, `validation/roundtrip.csv`).
 ## Target data
 
 The hub's [target data](https://docs.hubverse.io/en/latest/user-guide/target-data.html) are
-`target-data/time-series.csv` (weekly wILI;
+`target-data/time-series.csv` (raw weekly wILI;
 [time series](https://docs.hubverse.io/en/latest/user-guide/target-data.html#target-time-series)) and
 `target-data/oracle-output.parquet`
 ([oracle output](https://docs.hubverse.io/en/latest/user-guide/target-data.html#target-oracle-output):
-1 for the observed bin, 0 otherwise; observed value for medians), keyed like the model output.
+1 for the observed bin, 0 otherwise; the rounded observed value for medians), keyed like the model output.
 
 - **Weekly wILI is stored raw and rounded only for scoring.** `time-series.csv` holds the unrounded ILINet
   wILI (`observation`) and the ILINet issue it comes from (`ilinet_issue`). The oracle output rounds it to
@@ -169,7 +169,6 @@ The hub's [target data](https://docs.hubverse.io/en/latest/user-guide/target-dat
   rounded value (raw 1.26 → bin `"1.3"`), and the `ili perc` median is scored against the rounded value too
   (medians are on the 0.1 grid; FluSight scored against rounded wILI). For 2010/11–2018/19,
   `src/08_target_data.R` checks that the rounded raw value equals FSN's published truth on every row.
-
 - 2010/11–2018/19: FSN's own truths (`scores/target-multivals.csv` in the source repository). Where FSN
   listed several tied peak weeks (14 location-seasons), the week with the highest **unrounded** ILINet
   wILI is used (`src/peak_week_ties.csv`).
@@ -216,7 +215,7 @@ See the hubverse [hub structure](https://docs.hubverse.io/en/latest/user-guide/h
 
 | Path | Contents |
 |---|---|
-| `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json` (hubverse schema v6.0.0) |
+| `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json`, `target-data.json` (hubverse schema v6.0.0) |
 | `model-output/` | one parquet file per model and round *(added in later PRs)* |
 | `model-metadata/` | one YAML file per model ID |
 | `target-data/` | time series and oracle output *(PR 2)* |
