@@ -27,7 +27,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: true
-real_time_start_season: 2019-20
 methods: This forecasting method is a combination of state of the art Machine Learning
   algorithm and a mechanistic model based on GLEAM, an epidemic stochastic generative
   model. At the begining of the flu season, GLEAM seeded by four different data sources

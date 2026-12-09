@@ -71,9 +71,11 @@ stopifnot(!anyNA(ens_comp$model_id), all(ens_comp$model_id %in% fm$model_id))
 fwrite_csv(ens_comp[, .(season, fsn_component_id = fsn_id, source_dir = dir, model_id, build_commit)], "ensemble-components.csv")
 
 # ---- model metadata ----------------------------------------------------------------------------------
-meta_txt <- function(collection, dir) {
+# Newest metadata.txt for a source dir; with `before`, the newest committed before that date.
+meta_txt <- function(collection, dir, before = NULL) {
   p <- sprintf("model-forecasts/%s/%s/metadata.txt", collection, dir)
-  c1 <- tryCatch(git("rev-list", "-n", "1", "--branches", "--tags", "--", p), error = function(e) character())
+  c1 <- tryCatch(git(c("rev-list", "-n", "1", if (!is.null(before)) paste0("--before=", before), "--branches", "--tags", "--", p)),
+                 error = function(e) character())
   if (!length(c1)) return(NULL)
   txt <- tryCatch(git("show", paste0(c1, ":", p)), error = function(e)
     tryCatch(git("show", paste0(c1, "^:", p)), error = function(e) NULL))
@@ -104,8 +106,12 @@ write_meta <- function(id) {
   b <- if (is_ens) builds[match(tag, builds$tag)] else NULL
   vv <- vers[version_id == id]
   iv <- ids[dir %in% x$dir_key & !is.na(version_of)]
+  # Version 1 of a retrained model: its metadata as of the end of its last real-time season, before the
+  # 2019 retraining (Protea rewrote its model documentation then, 998f486/31c1242).
+  before <- if (nrow(vv) && vv$backcasts == "before_retrain")
+    sprintf("%s-08-01", sub("^[0-9]{4}/", "", tail(strsplit(vv$real_time_seasons, ";")[[1]], 1))) else NULL
   m <- NULL
-  for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k]); if (!is.null(m)) break }
+  for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k], before); if (!is.null(m)) break }
   if (is.null(m)) { cand <- unique(x$dir_key); for (cl in c("component-models", "real-time-component-models",
                     "cv-ensemble-models", "real-time-ensemble-models")) for (dd in cand) if (is.null(m)) m <- meta_txt(cl, dd) }
   parts <- strsplit(id, "-", fixed = TRUE)[[1]]
@@ -134,7 +140,6 @@ write_meta <- function(id) {
     source_dirs = as.list(sort(unique(x$label))),
     seasons = seasons_of(f$season),
     this_model_is_an_ensemble = isTRUE(as.logical(m$this_model_is_an_ensemble)),
-    real_time_start_season = if (is.null(m$real_time_start_season)) NULL else as.character(m$real_time_start_season),
     methods = if (is.null(m$methods)) NULL else trimws(m$methods),
     data_inputs = paste(na.omit(unlist(m[c("data_source1", "data_source2")])), collapse = ", "),
     designated_model = FALSE,

@@ -33,7 +33,6 @@ seasons:
 - 2017/2018
 - 2018/2019
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: Bayesian Weighted Outbreaks.  Models outbreak in progress as a weighted average
   of previously observed outbreaks.  Current ILI observations are compared to previous
   years over a training window of 3-8 weeks.  See Yamana et al. 2016 (10.1098/rsif.2016.0410)

@@ -30,7 +30,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2019-20
 methods: The method implements an autoregressive model on the weighted ILI time series,
   and derives a sparse model using a likelihood ratio based model selection. The method
   is an example of a stepwise regression method with an augmentation phase followed

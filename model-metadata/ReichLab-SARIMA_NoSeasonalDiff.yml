@@ -28,7 +28,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: A seasonal ARIMA model is fit using the auto.arima function in the forecast
   package for R.  The data are log-transformed and any infinite or missing values
   after the transformation are linearly imputed before fitting the model.  A separate

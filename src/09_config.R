@@ -141,7 +141,6 @@ mms <- list(
     this_model_is_an_ensemble = list(type = "boolean", description = paste(
       "From the source metadata.txt, self-reported by each team. FSN's guidelines (guidelines.md) define it only as",
       "\"whether or not the model itself is a type of ensemble model\" (template: this_model_is_an_ensemble: TRUE/FALSE).")),
-    real_time_start_season = list(type = c("string", "null")),
     methods = str_prop("Methods text from the source metadata.txt"),
     data_inputs = str_prop("Data sources from the source metadata.txt"),
     designated_model = list(type = "boolean", description = "Not used in this archive; always false."),

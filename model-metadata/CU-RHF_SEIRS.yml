@@ -32,7 +32,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: Model-inference ensemble forecast using a SEIRS compartmental model coupled
   with Rank Histogram Filter state space estimation.
 data_inputs: ILI Net, Google Health Trends API

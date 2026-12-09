@@ -36,7 +36,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: Constructs a set of "pseudo-trajectories" by splicing together (a) the observed
   part of the test season with (b) each training season's trajectory for later portions
   of the season.  Estimates a mean curve for the pseudo-trajectories by regressing

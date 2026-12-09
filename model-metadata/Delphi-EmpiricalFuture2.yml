@@ -36,7 +36,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: Models the remainder of the test season's trajectory as a duplicate of a
   randomly, equiprobably selected training season, concatenated onto the available
   observations from the test season.  A medium amount of smoothing is applied when

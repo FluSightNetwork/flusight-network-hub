@@ -25,7 +25,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: 'DBMplus (DBM+) is partitioned into two parts: the DBM part and the ''+''
   part.  The dynamic Bayesian model (DBM) part is the probabilistic model It combines  an
   SIR model with a flexible discrepancy model in a Bayesian framework.  Methodological

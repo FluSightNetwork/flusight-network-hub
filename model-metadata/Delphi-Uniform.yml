@@ -34,7 +34,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: Models the distribution of each target's value as a uniform distribution
   over spreadsheet bin means.  Reports the median for point predictions.  The code
   for generating these forecasts is available at https://github.com/cmu-delphi/epiforecast-R.

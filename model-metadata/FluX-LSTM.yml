@@ -29,7 +29,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2019-20
 methods: An LSTM based deep learning predictor which learns patterns from historical
   time series.  It models non-linear relationships between weekly data points and
   makes forecasts by  looking back to the time sequence of data points of previous

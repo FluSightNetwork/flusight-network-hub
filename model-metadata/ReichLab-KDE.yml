@@ -28,7 +28,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2017-18
 methods: This model uses kernel density estimation to estimate a distribution for
   each seasonal target and a generalized additive model (GAM) with a cyclical seasonal
   spline to estimate the x-week ahead incidence targets. Both models are based on

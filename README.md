@@ -37,9 +37,11 @@ that identify what each forecast is for.
 | `season peak wk` | week of the season's highest wILI | empty | `pmf` |
 
 - **Probability mass function (pmf) bins.** wILI was scored on a one-decimal scale, so `ili perc` /
-  `season peak perc` bins are labelled by their left edge `"0.0"` … `"13.0"`; `"13.0"` is the large bin
-  [13, 100]. Week targets are labelled by the Saturday ending each MMWR week (`YYYY-MM-DD`), plus `"none"`
-  (no onset) for `season onset wk`. Each season is its own
+  `season peak perc` bins are labelled by their left edge `"0.0"` … `"13.0"`. Bins are generally half-open, e.g. the left endpoint of `"0.0"` corresponds to the interval `[0.0, 0.1)`. `"13.0"` is the large bin
+  [13, 100].
+- **Target labeling.** Week targets are labelled by the Saturday ending each MMWR week (`YYYY-MM-DD`), plus `"none"`
+  (no onset) for `season onset wk`.
+- **Model round definitions.** Each season is its own
   [modeling round](https://docs.hubverse.io/en/latest/overview/terminology.html#round) in
   [`hub-config/tasks.json`](https://docs.hubverse.io/en/latest/user-guide/hub-config.html#tasks-metadata).
 - **Medians are computed.** FluSight "point" forecasts were inconsistently defined. The submissions have
@@ -91,7 +93,9 @@ forecasts made in real-time you can filter on `is_real_time`.
 
 - **Real-time** means first committed to the FSN repository (or CDC's, for the unweighted average) no
   more than 3 days after the FluSight due date (the Monday 9 days after `origin_date`); the last version
-  committed by then is used.
+  committed by then is used. One exception: `FluSight-unweighted_avg` is marked real-time for all of
+  2015/16–2019/20, because CDC built it in real time. Its 2015/16–2017/18 files are FSN's copies, committed
+  to FSN's repository after the fact (the 2015/16 copies re-binned to FSN's one-decimal bins); see its metadata notes.
 - **Training backcasts.** Teams re-ran their backcasts several times, and FSN overwrote the files each
   time: the source's git history holds about 15,000 earlier versions of 6,500 of the backcast files used
   here. The hub keeps one version of each file:
@@ -115,7 +119,8 @@ forecasts made in real-time you can filter on `is_real_time`.
   real-time-folder files committed after the cutoff; they are included with `is_real_time = FALSE`.
 - **Versions.** CU-BMA and the three Protea models were retrained before the 2019/20 season. Version 1
   holds the original backcasts plus the 2017/18–2018/19 (CU) or 2018/19 (Protea) real-time forecasts;
-  version 2 holds the retrained backcasts plus 2019/20. Metadata `fsn_ensemble_component_seasons`
+  version 2 holds the retrained backcasts plus 2019/20. Each version's metadata (team name, methods) is the
+  team's `metadata.txt` as of that version: for version 1, the end of its last real-time season. Metadata `fsn_ensemble_component_seasons`
   records which seasons' FSN ensembles each model (version) was a component of.
 - **Ensemble builds overlap.** The same season appears in several builds (e.g. 2015/16 is a
   leave-one-season-out season in all three; 2017/18 is real-time in `_2017_18` and leave-one-season-out
