@@ -25,7 +25,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2019-20
 methods: Used leave-one-season-out cross-validation in the training phase to estimate
   1) parameters of kernel conditional density estimation (KCDE) models for incidence
   h steps ahead, for h = 1, ..., 35; and 2) parameters of a copula C^H modeling dependence

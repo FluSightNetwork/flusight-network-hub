@@ -23,7 +23,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2019-20
 methods: EpiCos is an ODE model developed to match the historical trends in wILI.  To
   combine the wILI with the model during the season, a variational data assimilation  method
   is used (sometimes called 4D-Var) to fit model parameters and initial  condition

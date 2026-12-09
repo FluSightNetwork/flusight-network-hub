@@ -1,6 +1,6 @@
 team_abbr: Protea
 model_abbr: Kudu1
-team_name: Protea
+team_name: Protea Analytics
 model_name: Subtype weighted historical average model
 model_contributors:
 - name: Craig J. McGowan (contact)
@@ -27,7 +27,6 @@ seasons:
 - 2017/2018
 - 2018/2019
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: This model is an influenza subtype-specific historical average model. Separate  Gaussian
   kernel densities for H1 and H3 behavior are calculated from prior ILINet data weighted  by
   the cumulative proportion of viruses from each subtype at a given point in the  season.

@@ -36,7 +36,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: Uses kernel conditional density estimation (using training seasons) to model
   the week-on-week change in wILI, conditioned on features of recent observations.  Features
   are heuristically selected; parameters values are manually chosen using data from

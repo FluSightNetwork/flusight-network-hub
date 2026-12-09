@@ -28,7 +28,6 @@ seasons:
 - 2018/2019
 - 2019/2020
 this_model_is_an_ensemble: false
-real_time_start_season: 2018-19
 methods: A dynamic harmonic regression model is fit separately for each region in  sequential
   steps, with Fourier terms to capture seasonality and multiple possible covariates.
   At each sequential step, cross-validated models are fit  using each of the seasons

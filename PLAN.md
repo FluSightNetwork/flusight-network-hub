@@ -1,6 +1,9 @@
 # Plan: FluSight Network forecasts → hubverse archive hub
 
-Status: draft, 2026-11-22. Nothing built yet.
+Status: original plan, written 2026-11-22 before anything was built, with decisions added as they were
+made. **Built and superseded** by `README.md` (what the hub holds and why) and `src/README.md` (the pipeline);
+where this plan and those disagree, they are right. The hub layout, pipeline and open items below have been
+updated to match what was built; the rest is kept as the planning record.
 
 ## Goal
 
@@ -16,7 +19,7 @@ Design reference: [hubverse-org/flusight_hub_archive](https://github.com/hubvers
 
 | Source dir | Contents | Seasons | Files |
 |---|---|---|---|
-| `component-models/` | 27 component models, retrospective before each model's `real_time_start_season`, real-time after | 2010/11–2018/19 | 7,943 |
+| `component-models/` | 27 component models, retrospective, plus real-time files for the seasons each model ran in real time | 2010/11–2018/19 | 7,943 |
 | `real-time-component-models/` | same 27 models, real-time | 2019/20 | 632 |
 | `cv-ensemble-models/` | 5 FSNetwork ensembles, leave-one-season-out CV | 2010/11–2018/19 | 1,265 |
 | `real-time-ensemble-models/` (+ `archive-2017-2018/`, `archive-2018-2019/`) | 5–6 FSNetwork ensembles, real-time | 2017/18–2019/20 | 385 |
@@ -139,23 +142,22 @@ Issues found:
 - The 2017/18 and 2018/19 build trees also held 14 EW19/EW20 files per method last written on 2017-10-24 (`3e548b9`) and never rebuilt: stale, excluded (logged in `file-map-excluded.csv`). They caused the earlier 30-file `TRW_cv` seasons and a 0.05 gap in a 2011/12 non-week target.
 - `_repaired` copies hold every file of the build: repaired leave-one-season-out files plus unchanged real-time files, so each is complete on its own.
 
-## Hub layout
+## Hub layout (as built)
 
 ```
-hub-config/            admin.json, tasks.json, model-metadata-schema.json, target-data.json (schema v6.0.0)
+hub-config/            admin.json, tasks.json, model-metadata-schema.json (schema v6.0.0); target-data.json (PR 2)
 model-output/<model_id>/<origin_date>-<model_id>.parquet
-model-metadata/<model_id>.yml       # generated from source metadata.txt; adds real_time_start_season, is_ensemble, cv flag
-target-data/time-series.parquet     # observed wILI by location × week
-target-data/oracle-output.parquet   # pmf + median oracle rows
+model-metadata/<model_id>.yml       # generated from source metadata.txt; adds real_time_seasons, version_of, paired_model_id
+target-data/time-series.csv         # observed wILI by location × week (PR 2)
+target-data/oracle-output.parquet   # pmf + median oracle rows (PR 2)
 auxiliary-data/
-  original-point-forecasts/         # the source Point rows, unchanged
-  point-vs-pmf-median.csv           # per-model check of how the reported points relate to the pmf
-  wili-baselines.csv, ensemble-weights/, model-id-map.csv
-  file-provenance.csv               # per converted file: source path, commit, first-commit date, delay, record, duplicate_of, later edits
-  ensemble-training-sets.csv        # which model IDs × seasons trained each real-time ensemble season
+  original-point-forecasts.parquet  # the source Point rows, unchanged
+  file-provenance.csv               # per converted file: source path, commit, dates, is_real_time, duplicate_of
+  superseded-forecasts.parquet      # training versions replaced by a different real-time version
+  ilinet/                           # ILINet snapshots (PR 2)
 excluded_output/                    # every excluded row, with a reason column
-validation/                         # manifests, reconciliation tables, reports (committed)
-src/                                # numbered pipeline scripts + tests
+validation/                         # manifests, file map, change logs and check results (committed)
+src/                                # numbered pipeline scripts and hand-maintained inputs (src/README.md)
 ```
 
 ## Pipeline (`src/`, run in order, each step idempotent)
@@ -167,10 +169,11 @@ src/                                # numbered pipeline scripts + tests
 | 03 | `standardise` | Read each file, lowercase the headers, canonicalise labels and write intermediate parquet. Values are not touched. |
 | 04 | `repair_cv` *(added in Phase 2)* | Repaired copies of the cv ensembles (week-52/53 stacking bug). |
 | 05 | `convert` | Per file: sum checks, renormalisation, exclusions and change log; medians from the cleaned pmfs; one parquet file per model × round. Points kept for `auxiliary-data/`. |
-| 07 | `metadata` | `model-metadata/*.yml` (including `forecast_mode` and paired IDs), `file-provenance.csv`, `ensemble-training-sets.csv`. |
+| 07 | `metadata` | `model-metadata/*.yml`, `auxiliary-data/`, `validation/ensemble-components.csv`, change and exclusion logs. |
 | 08 | `target_data` | `time-series` and `oracle-output` (see below). |
 | 09 | `config` | `tasks.json` etc., generated from the data and then reviewed by hand. |
-| 10 | `validate` | All checks below. Writes `validation/report.md`. |
+| 10 | `validate_roundtrip`, `validate_hubverse` | Checks 1–4 below; results in `validation/roundtrip.csv` and `validation/hubverse-validation.csv`. |
+| 11 | `smoke_modelimportance` | Check 6 below (one script, not a `src/tests/` folder). |
 
 ### Target data
 - **time-series**: weekly observed wILI (one decimal) per location, taken from `scores/zoltar_truths_all_seasons.csv`. Optionally cross-checked against Delphi Epidata, as a check only.
@@ -194,7 +197,7 @@ src/                                # numbered pipeline scripts + tests
    - `validate_model_metadata()`;
    - `hubData::connect_hub() |> collect_hub()` completes, with the expected row counts per model.
 5. **Quality report**, reported but not acted on: renormalisation counts per model, exclusions, medians in the 13+ bin, missing models/rounds per season.
-6. **Downstream smoke tests**, on one season, in `src/tests/`:
+6. **Downstream smoke tests**, on one season (`src/11_smoke_modelimportance.R`):
    - `modelimportance::model_importance()` with pmf inputs (a weekly ILI target and a week target) and median inputs (weekly ILI);
    - on the 2017/18 real-time ensemble's components and the cv ensemble's `_train` components, to confirm the model ID split gives analyses the right model sets;
    - check: every `duplicate_of` pair is value-identical in the hub;
@@ -240,13 +243,17 @@ The full git history across all branches and tags (`master`, `end-of-2018-2019-s
   - modelimportance renames `origin_date` → `reference_date` in forecasts but not in `oracle_output_data` → rename the oracle column too (worth reporting to modelimportance).
   - hubValidations 3.0.0 `target_tbl_output_type_ids` (oracle check) is not round-aware: with per-season week-date bins it expects every season's ids for every task, even with `round_id` set. Replaced by a round-aware check in `src/10_validate_target_data.R` (worth reporting to hubValidations).
 
-- **Badly named files** (Phase 1 review):
-  - `real-time-component-models/CUBMA/EW63-2019-CUBMA.csv`: week 63 doesn't exist. CUBMA already has every week 40–52 and 01–13, and this file differs from EW43. Find which week it matches, or exclude it.
-  - `real-time-component-models/ReichLab_kde/EW21-2020-ReichLab_kde.csv`: one week past the usual EW20 season end. Keep it, and include the round in `tasks.json`.
-  - About 30 files per real-time season were first committed **before** their forecast date (e.g. ReichLab_kde 2019/20, median −94 days). Most likely a wrong year in the file name (`EW40-2020` for `EW40-2019`). Confirm against content, fix the round, and log it.
-  - Historical names such as `EW002-2020-*` (CU, later renamed) and `UTAustin_edm/EW01_2010_*`.
-- 15–60-day delays (about 22 files per season): classify by the `real-time-component-models/` path rule. Review any that conflict with commit timing.
-- Whether the cv-ensemble week-target sums come from the bin-label bug, and if so, whether to exclude those forecasts or rebuild them from components plus `weights/`.
-- Whether a `"none"` label passes validation for an onset target with `target_type: "date"`. If not, use `target_type: "nominal"` for onset.
-- Model ID spelling for each component model, from `model-id-map.csv`, checked against the hubverse `team-model` pattern.
-- The 14 tied peak-week cases.
+- Files first committed before their forecast date: `02_file_map.R` corrects a wrong year in the file name
+  when the commit date fits the previous year (`year_corrected`), but no file in the current file map
+  needed it. 89 hub files still have negative `lag_days` (the path was first committed before
+  `origin_date`); not reviewed further.
+
+### Settled (kept for the record)
+
+- `CUBMA/EW63-2019`: CU numbered weeks past the end of the year; EW63-2019 is EW11-2020. Such weeks are rolled over (`week_rolled_over` in the file map).
+- `ReichLab_kde/EW21-2020`: kept, as round 2020-05-23.
+- Delays and the real-time/late split: real-time = first committed by the due date + 3 days; later real-time-folder files are kept as `is_real_time = FALSE` (README).
+- The cv-ensemble week-target sums: the week-52/53 stacking bug, confirmed by `src/diag_cv_ensembles.R`. Originals kept; repaired copies under `_repaired` IDs (`validation/cv-repair.csv`).
+- `"none"` for onset: onset uses `target_type: "nominal"`, with `"none"` as a category.
+- Model IDs: `src/model_ids.csv`; `1`/`2` suffixes only for versions of one model (README).
+- The 14 tied peak weeks: unrounded maximum (`src/peak_week_ties.csv`).
