@@ -362,6 +362,16 @@ fwrite_csv(superseded[, .(model_id, origin_date, season, path, blob, commit, aut
                           replaced_by_blob = sel_blob)], "file-map-superseded.csv")
 
 # ---- non-selected and excluded -----------------------------------------------------------
+# rt_ns / rt_late were built before model IDs were split by version: give their rows the hub's per-season
+# version IDs too, so every model_id in the validation logs exists in the hub.
+for (nm in c("rt_ns", "rt_late")) {
+  d <- get(nm)
+  d[, season_v := season_of(origin_date)]
+  d[v_rt, on = .(dir_key = dir, season_v = season), model_id := i.version_id]
+  d[, season_v := NULL]
+}
+stopifnot(!rt_ns[dir_key %in% vers$dir, any(model_id %in% ids$realtime_id)],
+          !rt_late[dir_key %in% vers$dir, any(model_id %in% ids$realtime_id)])
 fwrite_csv(rbind(rt_ns[, .(model_id, origin_date, path, blob, author_date, tier, reason)],
                  comp_ns[, .(model_id, origin_date, path, blob, author_date, tier, reason)]), "file-map-nonselected.csv")
 late_unused <- rt_late[!path %in% c(fm$path, comp_ns$path)]

@@ -107,7 +107,8 @@ write_meta <- function(id) {
   vv <- vers[version_id == id]
   iv <- ids[dir %in% x$dir_key & !is.na(version_of)]
   # Version 1 of a retrained model: its metadata as of the end of its last real-time season, before the
-  # 2019 retraining (Protea rewrote its model documentation then, 998f486/31c1242).
+  # 2019 retraining (Protea rewrote its model documentation then, 998f486/31c1242). The fallback below keeps
+  # the cutoff too, so a version 1 never gets post-retraining metadata (it gets none instead).
   before <- if (nrow(vv) && vv$backcasts == "before_retrain")
     sprintf("%s-08-01", sub("^[0-9]{4}/", "", tail(strsplit(vv$real_time_seasons, ";")[[1]], 1))) else NULL
   # Version 2: the retrained model's metadata. FSN's component-models/ copy of some teams' metadata.txt was
@@ -116,7 +117,7 @@ write_meta <- function(id) {
   m <- NULL
   for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k], before); if (!is.null(m)) break }
   if (is.null(m)) { cand <- unique(x$dir_key); for (cl in c("component-models", "real-time-component-models",
-                    "cv-ensemble-models", "real-time-ensemble-models")) for (dd in cand) if (is.null(m)) m <- meta_txt(cl, dd) }
+                    "cv-ensemble-models", "real-time-ensemble-models")) for (dd in cand) if (is.null(m)) m <- meta_txt(cl, dd, before) }
   parts <- strsplit(id, "-", fixed = TRUE)[[1]]
   note <- ids[dir %in% x$dir_key, paste(unique(na.omit(note)), collapse = "; ")]
   members <- if (!is.null(m$team_members)) trimws(strsplit(gsub("'", "", m$team_members), ",")[[1]]) else character()
