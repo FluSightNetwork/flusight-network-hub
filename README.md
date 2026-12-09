@@ -31,12 +31,13 @@ that identify what each forecast is for.
 
 | [`target`](https://docs.hubverse.io/en/latest/overview/terminology.html#target) | Meaning | `horizon` / `target_end_date` | [Output types](https://docs.hubverse.io/en/latest/user-guide/model-output.html#formats-of-model-output) |
 |---|---|---|---|
-| `ili perc` | wILI % for the week ending `target_end_date` | 1–4 weeks ahead | `pmf`, `median` |
+| `binned ili perc` | wILI % for the week ending `target_end_date`, rounded to one decimal and binned (ordinal) | 1–4 weeks ahead | `pmf` |
+| `ili perc` | wILI % for the week ending `target_end_date` (continuous) | 1–4 weeks ahead | `median` (computed from the `binned ili perc` pmf) |
 | `season peak perc` | highest weekly wILI % of the season | empty | `pmf` |
 | `season onset wk` | first week of 3 consecutive weeks at/above the regional baseline | empty | `pmf` |
 | `season peak wk` | week of the season's highest wILI | empty | `pmf` |
 
-- **Probability mass function (pmf) bins.** wILI was scored on a one-decimal scale, so `ili perc` /
+- **Probability mass function (pmf) bins.** wILI was scored on a one-decimal scale, so `binned ili perc` /
   `season peak perc` bins are labelled by their left edge `"0.0"` … `"13.0"`. Bins are generally half-open, e.g. the left endpoint of `"0.0"` corresponds to the interval `[0.0, 0.1)`. `"13.0"` is the large bin
   [13, 100].
 - **Target labeling.** Week targets are labelled by the Saturday ending each MMWR week (`YYYY-MM-DD`), plus `"none"`
@@ -44,11 +45,18 @@ that identify what each forecast is for.
 - **Model round definitions.** Each season is its own
   [modeling round](https://docs.hubverse.io/en/latest/overview/terminology.html#round) in
   [`hub-config/tasks.json`](https://docs.hubverse.io/en/latest/user-guide/hub-config.html#tasks-metadata).
+- **Weekly wILI is two targets.** FluSight collected weekly forecasts as pmfs over one-decimal bins: an
+  ordinal target, `binned ili perc`. wILI itself is continuous, so the medians are a separate target,
+  `ili perc` (hubverse allows one `target_type` per target, and only `ili perc` can have time-series target
+  data). The two describe the same forecast: each `ili perc` median is computed from the same model's
+  `binned ili perc` pmf for the same task, but `tasks.json` does not record that link. The pmf target's name
+  differs from [hubverse-org/flusight_hub_archive](https://github.com/hubverse-org/flusight_hub_archive),
+  which uses `ili perc` for the binned forecasts; rename one if you combine the two archives.
 - **Medians are computed.** FluSight "point" forecasts were inconsistently defined. The submissions have
   a mix of median bin, mean, or other, and several models' point forecasts contradict their own pmf. The
-  `median` here is the left edge of the first bin whose cumulative probability reaches 0.5; 13.0 where it
-  falls in the open bin. Only for weekly `ili perc`, as in the current CDC FluSight hub. The original
-  points are kept unchanged in `auxiliary-data/`.
+  `ili perc` median here is the left edge of the first `binned ili perc` bin whose cumulative probability
+  reaches 0.5; 13.0 where it falls in the open bin. Weekly targets only, as in the current CDC FluSight hub.
+  The original points are kept unchanged in `auxiliary-data/`.
 
 ## Model IDs and real-time forecasts
 
@@ -149,25 +157,33 @@ values, `validation/roundtrip.csv`).
 ## Target data
 
 The hub's [target data](https://docs.hubverse.io/en/latest/user-guide/target-data.html) are
-`target-data/time-series.csv` (weekly wILI;
+`target-data/time-series.csv` (raw weekly wILI;
 [time series](https://docs.hubverse.io/en/latest/user-guide/target-data.html#target-time-series)) and
 `target-data/oracle-output.parquet`
 ([oracle output](https://docs.hubverse.io/en/latest/user-guide/target-data.html#target-oracle-output):
-1 for the observed bin, 0 otherwise; observed value for medians), keyed like the model output.
+1 for the observed bin, 0 otherwise; the rounded observed value for medians), keyed like the model output.
 
+- **Weekly wILI is stored raw and rounded only for scoring.** `time-series.csv` holds the unrounded ILINet
+  wILI (`observation`) and the ILINet issue it comes from (`ilinet_issue`). The oracle output rounds it to
+  one decimal with R's `round()` first, as FluSight did: `binned ili perc` scores the bin holding the
+  rounded value (raw 1.26 → bin `"1.3"`), and the `ili perc` median is scored against the rounded value too
+  (medians are on the 0.1 grid; FluSight scored against rounded wILI). For 2010/11–2018/19,
+  `src/08_target_data.R` checks that the rounded raw value equals FSN's published truth on every row.
 - 2010/11–2018/19: FSN's own truths (`scores/target-multivals.csv` in the source repository). Where FSN
   listed several tied peak weeks (14 location-seasons), the week with the highest **unrounded** ILINet
   wILI is used (`src/peak_week_ties.csv`).
 - 2019/20 (and 11 late-2018/19 weeks): FSN computed no truths; they are **derived** with FSN's
   definitions from ILINet as of issue 202028 (FSN's week-28 convention) and CDC's 2019/20 baselines.
-  The method reproduces all FSN truths for 2010/11–2018/19 exactly. `truth_source` marks each row.
+  The method reproduces all FSN truths for 2010/11–2018/19 exactly. `truth_source` marks each row:
+  whether its rounded value is FSN's published truth or derived.
 - **ILINet data come from the [Delphi Epidata API](https://cmu-delphi.github.io/delphi-epidata/api/fluview.html)**
   (`fluview` endpoint), as snapshots of specific issues: YYYY28 after each season, and 201352 for HHS
   regions before 2013/14 (FSN's fallback). They are used for the derived truths and to break peak-week
-  ties, and are saved in `auxiliary-data/ilinet/issue-YYYYWW.csv` (`src/fetch_ilinet.R`). FSN's own
-  truths for 2010/11–2018/19 are used as published, not refetched.
+  ties, are the raw weekly values in the time series, and are saved in
+  `auxiliary-data/ilinet/issue-YYYYWW.csv` (`src/fetch_ilinet.R`). FSN's seasonal truths for 2010/11–2018/19
+  are used as published.
 - **2019/20 onset and peak use a season ending EW09-2020** (week ending 2020-02-29) so that
-  COVID-19-affected spring weeks are not scored as the peak. Weekly `ili perc` truths are not cut.
+  COVID-19-affected spring weeks are not scored as the peak. Weekly truths are not cut.
 
 ## Using the data with hubverse tools
 
@@ -176,7 +192,7 @@ Read the hub with [hubData](https://hubverse-org.github.io/hubData/):
 ```r
 library(hubData)
 hub <- connect_hub("path/to/flusight-network-hub", file_format = "parquet")
-hub |> dplyr::filter(target == "ili perc", output_type == "pmf",
+hub |> dplyr::filter(target == "binned ili perc", output_type == "pmf",
                      !startsWith(model_id, "FSNetwork-")) |>
   hubData::collect_hub()
 prov <- read.csv("path/to/flusight-network-hub/auxiliary-data/file-provenance.csv")
@@ -187,6 +203,8 @@ Known tool limitations (see `src/11_smoke_modelimportance.R`):
 
 - Seasonal targets have empty `horizon` / `target_end_date`; hubEvals/scoringutils drop rows with
   missing task IDs, so remove those all-empty columns before scoring seasonal targets.
+- To score `binned ili perc` as ordinal with `hubEvals::score_model_out()`, pass the bin order
+  (`output_type_id_order = sprintf("%.1f", seq(0, 13, by = 0.1))`); without it the pmf is scored as nominal.
 - `modelimportance::model_importance()` renames `origin_date` to `reference_date` in the forecasts but
   not in the oracle data; rename the oracle column too.
 
@@ -197,7 +215,7 @@ See the hubverse [hub structure](https://docs.hubverse.io/en/latest/user-guide/h
 
 | Path | Contents |
 |---|---|
-| `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json` (hubverse schema v6.0.0) |
+| `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json`, `target-data.json` (hubverse schema v6.0.0) |
 | `model-output/` | one parquet file per model and round *(added in later PRs)* |
 | `model-metadata/` | one YAML file per model ID |
 | `target-data/` | time series and oracle output *(PR 2)* |

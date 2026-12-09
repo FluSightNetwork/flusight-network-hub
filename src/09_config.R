@@ -22,7 +22,7 @@ rounds[, season := season_of(origin_date)]
 wk_ids <- ds |> filter(target %in% c("season onset wk", "season peak wk")) |>
   distinct(origin_date, target, output_type_id) |> collect() |> as.data.table()
 wk_ids[, season := season_of(origin_date)]
-ili_ids <- ds |> filter(output_type == "pmf", target %in% c("ili perc", "season peak perc")) |>
+ili_ids <- ds |> filter(output_type == "pmf", target %in% c("binned ili perc", "season peak perc")) |>
   distinct(output_type_id) |> collect()
 stopifnot(setequal(ili_ids$output_type_id, ILI_BINS))
 
@@ -59,18 +59,29 @@ make_round <- function(s) {
   r_ted <- sort(unique(format(r_ted[season_of(origin_date) == s, target_end_date])))
   tgts <- unique(rounds[season == s, target])
   mts <- list()
+  # Weekly wILI is two targets: the binned (ordinal) pmf FluSight collected, and the continuous wILI whose
+  # median is computed from that pmf. Only `ili perc` is a time-series target (hubValidations: ordinal is not).
+  if ("binned ili perc" %in% tgts) mts[[length(mts) + 1]] <- list(
+    task_ids = task_ids(r_orig, "binned ili perc", 1:4, r_ted),
+    output_type = list(pmf = pmf_ot(ILI_BINS)),
+    target_metadata = list(tmeta("binned ili perc", "Weekly weighted ILI percentage, binned", "percent", "ordinal", TRUE,
+      paste("Bin of the weighted influenza-like illness (wILI) percentage reported through ILINet for the week ending",
+            "target_end_date, after rounding wILI to one decimal. Bins are labelled by their left edge (\"0.0\" = [0.0, 0.1));",
+            "\"13.0\" is the open bin [13, 100]. The pmfs from which the `ili perc` medians are computed (see README)."),
+      time_unit = "week")))
   if ("ili perc" %in% tgts) mts[[length(mts) + 1]] <- list(
     task_ids = task_ids(r_orig, "ili perc", 1:4, r_ted),
-    output_type = list(pmf = pmf_ot(ILI_BINS), median = median_ot),
-    target_metadata = list(tmeta("ili perc", "Weekly weighted ILI percentage", "percent", "ordinal", TRUE,
-      paste("Weighted influenza-like illness (wILI) percentage reported through ILINet for the week ending target_end_date,",
-            "rounded to one decimal. pmf bins are labelled by their left edge; \"13.0\" is the open bin [13, 100].",
-            "median is computed from the pmf (see README)."), time_unit = "week")))
+    output_type = list(median = median_ot),
+    target_metadata = list(tmeta("ili perc", "Weekly weighted ILI percentage", "percent", "continuous", TRUE,
+      paste("Weighted influenza-like illness (wILI) percentage reported through ILINet for the week ending target_end_date.",
+            "The median is computed from the model's `binned ili perc` pmf (left edge of the first bin whose cumulative",
+            "probability reaches 0.5), so it is on the 0.1 grid; its oracle value is wILI rounded to one decimal (see README)."),
+      time_unit = "week")))
   if ("season peak perc" %in% tgts) mts[[length(mts) + 1]] <- list(
     task_ids = task_ids(r_orig, "season peak perc"),
     output_type = list(pmf = pmf_ot(ILI_BINS)),
     target_metadata = list(tmeta("season peak perc", "Season peak weighted ILI percentage", "percent", "ordinal", FALSE,
-      "Highest weekly wILI percentage of the season, rounded to one decimal. Bins as for ili perc.")))
+      "Highest weekly wILI percentage of the season, rounded to one decimal. Bins as for binned ili perc.")))
   for (tg in c("season onset wk", "season peak wk")) {
     x <- wk_ids[season == s & target == tg]
     if (!nrow(x)) next
@@ -108,6 +119,17 @@ admin <- list(
   file_format = list("parquet"),
   timezone = "US/Eastern")
 write_json(admin, file.path(CFG_DIR, "admin.json"), auto_unbox = TRUE, pretty = TRUE)
+
+# ---- target-data.json -------------------------------------------------------------------------------
+tdj <- list(
+  schema_version = sprintf("https://raw.githubusercontent.com/hubverse-org/schemas/main/%s/target-data-schema.json", SCHEMA),
+  observable_unit = list("target_end_date", "location", "target"),
+  date_col = "target_end_date",
+  versioned = FALSE,
+  `time-series` = list(non_task_id_schema = list(ilinet_issue = "integer", truth_source = "character")),
+  `oracle-output` = list(has_output_type_ids = TRUE,
+                         observable_unit = list("origin_date", "location", "target", "horizon", "target_end_date")))
+write_json(tdj, file.path(CFG_DIR, "target-data.json"), auto_unbox = TRUE, pretty = TRUE)
 
 # ---- model-metadata-schema.json --------------------------------------------------------------------
 str_prop <- function(desc) list(type = "string", description = desc)
