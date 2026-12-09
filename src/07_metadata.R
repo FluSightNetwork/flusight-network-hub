@@ -110,6 +110,9 @@ write_meta <- function(id) {
   # 2019 retraining (Protea rewrote its model documentation then, 998f486/31c1242).
   before <- if (nrow(vv) && vv$backcasts == "before_retrain")
     sprintf("%s-08-01", sub("^[0-9]{4}/", "", tail(strsplit(vv$real_time_seasons, ";")[[1]], 1))) else NULL
+  # Version 2: the retrained model's metadata. FSN's component-models/ copy of some teams' metadata.txt was
+  # never updated after 2018 (Protea's 2019 rewrite is only in real-time-component-models/), so read that first.
+  if (nrow(vv) && vv$backcasts == "training_pin") x <- x[order(collection != "real-time-component-models")]
   m <- NULL
   for (k in which(x$fsn)) { m <- meta_txt(x$collection[k], x$dir[k], before); if (!is.null(m)) break }
   if (is.null(m)) { cand <- unique(x$dir_key); for (cl in c("component-models", "real-time-component-models",
