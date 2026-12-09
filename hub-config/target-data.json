@@ -9,6 +9,7 @@
   "versioned": false,
   "time-series": {
     "non_task_id_schema": {
+      "ilinet_issue": "integer",
       "truth_source": "character"
     }
   },
