@@ -53,7 +53,7 @@ weekly_truths <- function(y0, location) {
   d <- season_data(y0, location)
   # each season supplies only its own weeks (MMWR y0-30 .. (y0+1)-29); fallback snapshots overlap seasons
   d <- d[week_end >= mmwr_week_end(y0, 30L) & week_end < mmwr_week_end(y0 + 1L, 30L)]
-  d[, .(target_end_date = week_end, location, observation = r, issue_used)]
+  d[, .(target_end_date = week_end, location, observation = r, wili, issue_used)]
 }
 
 LOCATIONS <- c("US National", paste("HHS Region", 1:10))

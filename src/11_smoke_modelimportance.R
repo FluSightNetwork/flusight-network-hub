@@ -1,6 +1,6 @@
 # Step 11: downstream smoke test - modelimportance on hub data (pmf -> log score, median -> abs. error).
 # Uses a project-local library (.cache/Rlib) for modelimportance and its deps.
-#   1. 2018/19 components (real-time forecasts), weekly ili perc, pmf and median
+#   1. 2018/19 components (real-time forecasts), weekly wILI: binned ili perc (pmf) and ili perc (median)
 #   2. components' training backcasts, 2015/16, season peak week (pmf). Seasonal targets have
 #      empty horizon/target_end_date; those all-NA columns are dropped before scoring (known
 #      hubEvals/scoringutils limitation, to be filed as an issue once the hub is live).
@@ -38,7 +38,7 @@ run <- function(label, models, origins, tgt, otype, hz = NULL) {
 
 rt_models <- c("CU-BMA1", "Delphi-BasisRegression2", "LANL-DBMplus", "Protea-Cheetah1", "ReichLab-KDE", "ReichLab-SARIMA_SeasonalDiff")
 o1819 <- as.Date(c("2018-11-17", "2018-12-15", "2019-01-19"))
-r1 <- run("real-time 2018/19, ili perc h=2, pmf", rt_models, o1819, "ili perc", "pmf", hz = 2L)
+r1 <- run("real-time 2018/19, binned ili perc h=2, pmf", rt_models, o1819, "binned ili perc", "pmf", hz = 2L)
 r2 <- run("real-time 2018/19, ili perc h=2, median", rt_models, o1819, "ili perc", "median", hz = 2L)
 tr_models <- c("CU-BMA2", "Delphi-BasisRegression2", "LANL-DBMplus", "Protea-Cheetah2", "ReichLab-KDE", "ReichLab-SARIMA_SeasonalDiff")
 o1516 <- as.Date(c("2015-11-14", "2016-01-16", "2016-02-20"))

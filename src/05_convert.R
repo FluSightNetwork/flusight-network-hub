@@ -4,7 +4,8 @@
 #   quality      per forecast (location x target): pmf sum within 1.5e-8 of 1 -> keep as is;
 #                off by <= 0.1 -> divide by the sum (logged); off by > 0.1, any missing or negative
 #                bin value -> forecast excluded (rows written to excluded_output/, logged)
-#   medians      weekly `ili perc` only: left edge of the first bin whose cumulative probability
+#   targets      weekly pmfs -> `binned ili perc` (ordinal bins); medians -> `ili perc` (continuous)
+#   medians      weekly only: left edge of the first `binned ili perc` bin whose cumulative probability
 #                (after renormalisation) reaches 0.5; the open 13-100 bin gives 13.0 (flagged)
 #   write        model-output/<model_id>/<origin_date>-<model_id>.parquet
 #
@@ -41,7 +42,7 @@ RENORM_MAX <- 0.1      # CDC 2015/16 rule
 TARGET_MAP <- data.table(
   target = c("1 wk ahead", "2 wk ahead", "3 wk ahead", "4 wk ahead",
              "Season peak percentage", "Season onset", "Season peak week"),
-  hub_target = c(rep("ili perc", 4), "season peak perc", "season onset wk", "season peak wk"),
+  hub_target = c(rep("binned ili perc", 4), "season peak perc", "season onset wk", "season peak wk"),
   horizon = c(1:4, rep(NA_integer_, 3)),
   week_target = c(rep(FALSE, 5), TRUE, TRUE))
 
@@ -95,8 +96,8 @@ convert_one <- function(i) {
   pmf <- b[, .(origin_date = origin, location, target = hub_target, horizon,
                output_type = "pmf", output_type_id, value, label_num = suppressWarnings(as.numeric(bin_label)), week_target)]
 
-  # ---- medians (weekly ili perc only) ----------------------------------------------------
-  ili <- pmf[target == "ili perc"]
+  # ---- medians of the weekly pmfs, under the continuous target `ili perc` -------------------
+  ili <- pmf[target == "binned ili perc"]
   setorder(ili, location, horizon, label_num)
   med <- ili[, { cp <- cumsum(value); j <- which(cp >= 0.5 - 1e-12)[1]
                  .(value = label_num[j], open_bin = label_num[j] >= 13) }, by = .(location, horizon)]

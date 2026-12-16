@@ -23,7 +23,7 @@ setkey(changes, model_id, origin_date); setkey(excluded, model_id, origin_date)
 repair_values <- as.data.table(read_parquet(file.path(VALIDATION_DIR, "cv-repair-values.parquet")))
 repair_values[, origin_date := as.Date(origin_date)]; setkey(repair_values, model_id, origin_date)
 
-tmap <- c("1 wk ahead" = "ili perc", "2 wk ahead" = "ili perc", "3 wk ahead" = "ili perc", "4 wk ahead" = "ili perc",
+tmap <- c("1 wk ahead" = "binned ili perc", "2 wk ahead" = "binned ili perc", "3 wk ahead" = "binned ili perc", "4 wk ahead" = "binned ili perc",
           "Season peak percentage" = "season peak perc", "Season onset" = "season onset wk", "Season peak week" = "season peak wk")
 
 check_one <- function(i) {
@@ -70,7 +70,7 @@ check_one <- function(i) {
 
   # medians
   med <- hub[output_type == "median"]
-  ili <- hp[target == "ili perc"][, num := as.numeric(output_type_id)]
+  ili <- hp[target == "binned ili perc"][, num := as.numeric(output_type_id)]
   setorder(ili, location, horizon, num)
   exp_med <- ili[, .(expected = num[which(cumsum(value) >= 0.5 - 1e-12)[1]]), by = .(location, horizon)]
   mm <- merge(med[, .(location, horizon, value)], exp_med, by = c("location", "horizon"), all = TRUE)
@@ -82,7 +82,7 @@ check_one <- function(i) {
              duplicate_keys = anyDuplicated(hp[, .(location, target, horizon, output_type_id)]) > 0,
              unchanged_rows = nrow(unchanged), unchanged_not_identical = unchanged[hub_value != v, .N],
              renorm_rows = nrow(renorm), renorm_max_err = if (nrow(renorm)) max(abs(renorm$hub_value - renorm$v / renorm$original_sum)) else 0,
-             median_mismatch = mm[is.na(value) | is.na(expected) | value != expected, .N],
+             median_mismatch = mm[is.na(value) | is.na(expected) | value != expected, .N] + med[target != "ili perc", .N],
              ok = TRUE)
 }
 
