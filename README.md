@@ -216,11 +216,11 @@ See the hubverse [hub structure](https://docs.hubverse.io/en/latest/user-guide/h
 | Path | Contents |
 |---|---|
 | `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json`, `target-data.json` (hubverse schema v6.0.0) |
-| `model-output/` | one parquet file per model and round *(added in later PRs)* |
+| `model-output/` | one parquet file per model and round |
 | `model-metadata/` | one YAML file per model ID |
-| `target-data/` | time series and oracle output *(PR 2)* |
-| `auxiliary-data/` | original point forecasts, file provenance (`is_real_time`), superseded forecasts, ILINet snapshots *(PR 2)* |
-| `excluded_output/` | forecasts excluded by the quality rules *(with model output)* |
+| `target-data/` | time series and oracle output |
+| `auxiliary-data/` | original point forecasts, file provenance (`is_real_time`), superseded forecasts, ILINet snapshots |
+| `excluded_output/` | forecasts excluded by the quality rules |
 | `src/` | the conversion pipeline (see `src/README.md`) |
 | `validation/` | manifests, file map, change logs and check results |
 | `.github/workflows/` | CI: hub config validation, model-output/metadata validation with [hubValidations](https://hubverse-org.github.io/hubValidations/) on PRs (submission-window check skipped), round-aware target-data validation |
