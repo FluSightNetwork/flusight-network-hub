@@ -70,7 +70,7 @@ Issues found:
 | Delphi PackageDefaults *(Phase 1)* | **Separate IDs**: `Delphi-<model>_PD` (2017/18 version: backcasts + 2017/18 real-time). *Revised 2026-11-29:* where Delphi re-ran the model in 2018, the pair is one model in two versions: `_PD` → `1`, re-run → `2` (`Delphi-BasisRegression`, `-EmpiricalFuture`, `-EmpiricalTraj`, `-ExtendedDeltaDensity`, `-MarkovianDeltaDensity`; `version_of`/`version_note` from `src/model_ids.csv`). Only `Delphi-EmpiricalBayes_PD` (never re-run) keeps `_PD`. |
 | kcde_backfill re-run *(Phase 1)* | `ReichLab-KCDE_NB` / `_PHB` backcasts use the **final (re-run) version** committed 2019-10-26, not the pinned one, even though FSN's scores, weights and cv ensembles were built from the pinned files. Logged as an exception to the pin. |
 | Week numbers past 52 *(Phase 1)* | CU's `EW53-2017` … `EW65-2019` names roll over into the next year (EW53-2017 = EW01-2018). Every rolled-over file is identical to its correctly named copy where one exists. |
-| Model structure *(revised 2026-11-23)* | One ID per component model; retrained models split into versions (`CU-BMA1/2`, `Protea-<model>1/2`); the 2 remaining one-file conflicts keep the real-time file, training version in `auxiliary-data/superseded-forecasts.parquet`; late real-time files fill rounds with no other version (`is_real_time = FALSE`). |
+| Model structure *(revised 2026-11-23)* | One ID per component model; retrained models split into versions (`CU-BMA1/2`, `Protea-<model>1/2`); the 1 remaining one-file conflict keeps the real-time file, training version in `auxiliary-data/superseded-forecasts.parquet`; late real-time files fill rounds with no other version (`is_real_time = FALSE`). |
 | Numbered sibling variants *(2026-11-29)* | `1`/`2` suffixes are reserved for versions of one model. FSN's numbered sibling models get descriptive IDs: `Delphi-EmpiricalBayes1/2` → `Delphi-EmpiricalBayesCond4` / `Delphi-EmpiricalBayes_PD`, `Delphi-DeltaDensity1/2` → `Delphi-ExtendedDeltaDensity` / `Delphi-MarkovianDeltaDensity` (since split into versions `1`/`2`, see Delphi PackageDefaults), `ReichLab-SARIMA1/2` → `ReichLab-SARIMA_NoSeasonalDiff` / `ReichLab-SARIMA_SeasonalDiff`. FSN's names stay in `validation/ensemble-components.csv` (`fsn_component_id`). Renamed in place (outputs, metadata, validation CSVs, build cache) rather than by re-running the pipeline. |
 | Ordering versions by commit time *(2026-11-29)* | "Last version" means the latest commit by exact time, with each commit's UTC offset applied (git mixes `Z` and local `-05:00`-style offsets). An earlier string-based ordering picked a superseded version in 5 real-time rounds of FSN's 2017/18 ensembles (EW52-2017 CW, EW, TRW, TW: a Travis build at 21:23Z replaced by a hand-made fix at 17:26-05:00; EW03-2018 TTW: the file copied to `submissions/` at 20:25-05:00). Fixed in code review. The cutoff still compares calendar dates of the author date, which equals the commit date for every real-time file. |
 | FluSight-unweighted_avg 2018/19–2019/20 *(2026-11-23)* | Added from CDC's originals (`cdcepi/FluSight-forecasts`). |
@@ -101,7 +101,7 @@ Issues found:
 
 | Sum of probabilities | Action |
 |---|---|
-| Within 1.5e-8 of 1 | Keep as is |
+| Within 1.49e-8 of 1 (`SUM_TOL`, just inside `hubValidations`' tolerance) | Keep as is |
 | Off by 0.1 or less | Divide by the sum; log the original sum |
 | Off by more than 0.1, any negative value, or all missing | Move to `excluded_output/` and the review queue |
 
@@ -122,7 +122,7 @@ Issues found:
 3. **late**: a real-time-folder file first committed after the cutoff, used only where no other version exists (19 rounds). `is_real_time = FALSE`.
 
 - 1,169 training files are byte-identical copies of the chosen real-time file and are simply not repeated.
-- **Superseded:** where a training file differs from the real-time file for the same round, the real-time file is used and the training version is kept unchanged in `auxiliary-data/superseded-forecasts.parquet` (2 files: CU-EAKFC_SIRS and ReichLab-KCDE, 2018/19).
+- **Superseded:** where a training file differs from the real-time file for the same round, the real-time file is used and the training version is kept unchanged in `auxiliary-data/superseded-forecasts.parquet` (1 file: CU-EAKFC_SIRS, 2018/19). A source file named after another model was committed to the wrong folder and is never used (ReichLab-KCDE 2019-03-02, FluOutlook-MechAug 2019-11-09).
 - **Models retrained between seasons get one ID per version** (`src/model_versions.csv`; user decision 2026-11-23). Only CU-BMA and the three Protea models were retrained (every target changed, up to ~0.99 probability):
   | Version ID | Contents |
   |---|---|

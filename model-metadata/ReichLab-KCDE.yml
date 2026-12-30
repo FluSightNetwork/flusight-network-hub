@@ -36,6 +36,6 @@ methods: Used leave-one-season-out cross-validation in the training phase to est
   model parameters.  All code used in estimation and prediction is available at https://github.com/reichlab/2017-2018-cdc-flu-contest
 data_inputs: ilinet
 designated_model: false
-notes: 'One model ID holding every round of this model: 57 real-time forecasts and
-  232 forecasts not made in real time (FSN training backcasts). The per-round flag
+notes: 'One model ID holding every round of this model: 56 real-time forecasts and
+  233 forecasts not made in real time (FSN training backcasts). The per-round flag
   is is_real_time in auxiliary-data/file-provenance.csv.'

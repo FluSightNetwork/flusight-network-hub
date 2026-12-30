@@ -34,6 +34,12 @@ dir.create(VALIDATION_DIR, recursive = TRUE, showWarnings = FALSE)
 
 N_CORES <- max(1L, parallel::detectCores() - 2L)   # mc.cores for the parallel steps
 
+# A pmf whose sum is within SUM_TOL of 1 is kept as is; otherwise step 05 renormalises or excludes it.
+# hubValidations' sum-to-1 check is all.equal(sum, 1), whose tolerance is sqrt(.Machine$double.eps) =
+# 1.4901e-8. SUM_TOL must stay below that: with 1.5e-8, sums off by 1.4901e-8 to 1.5e-8 were kept and failed.
+SUM_TOL <- 1.49e-8
+stopifnot(SUM_TOL < sqrt(.Machine$double.eps))
+
 # FSN's two week-valued targets (source target names)
 WEEK_TARGETS <- c("Season onset", "Season peak week")
 # Forecast-file week in a file name: "EWxx-YYYY", tolerating EW002-2020 and EW01_2010

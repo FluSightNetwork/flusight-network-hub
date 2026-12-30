@@ -1,7 +1,7 @@
 # Step 05: convert every file-map entry into a hubverse model-output parquet file.
 #
 # Per source file (standardised by step 03; repaired cv copies by step 04):
-#   quality      per forecast (location x target): pmf sum within 1.5e-8 of 1 -> keep as is;
+#   quality      per forecast (location x target): pmf sum within SUM_TOL (00_config.R) of 1 -> keep as is;
 #                off by <= 0.1 -> divide by the sum (logged); off by > 0.1, any missing or negative
 #                bin value -> forecast excluded (rows written to excluded_output/, logged)
 #   targets      weekly pmfs -> `binned ili perc` (ordinal bins); medians -> `ili perc` (continuous)
@@ -36,7 +36,6 @@ for (d in c("changes", "excluded", "points", "stats")) {
   unlink(old[in_scope(sub("__.*$", "", basename(old)))])
 }
 
-SUM_TOL <- 1.5e-8      # hubValidations sum-to-1 tolerance (sqrt(.Machine$double.eps))
 RENORM_MAX <- 0.1      # CDC 2015/16 rule
 
 TARGET_MAP <- data.table(

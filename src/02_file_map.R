@@ -17,6 +17,8 @@
 #   (src/ensemble_builds.csv): the build's leave-one-season-out cv files plus that season's real-time
 #   files. Repaired copies (_repaired) are added by step 04.
 #
+# A file whose name is another model's directory name was committed to the wrong folder: excluded.
+#
 # Outputs (committed):
 #   validation/file-map.csv              one row per (model_id, origin_date): the selected source version
 #   validation/file-map-excluded.csv     source files/rounds that are not converted, with a reason
@@ -121,6 +123,18 @@ excl <- rbind(
   pr_train_excl[, .(path, blob, tier, dir_key = basename(dir), reason = "training-folder version only in an unmerged pull request")]
 )
 v <- v[include == TRUE & valid_week == TRUE]
+
+# misfiled: the file name (after EWxx-YYYY) is exactly another converted model's directory name, i.e. a
+# forecast committed to the wrong folder. Never used for this folder's model:
+#   ReichLab_kcde/EW09-2019-ReichLab_sarima_seasonal_difference_FALSE.csv  FSN: "mis-commit of a SARIMA file" (251bff7);
+#     the KCDE file was added 2019-10-15 (903e820), so that round is a training file, not real-time
+#   FluOutlook_MechAug/EW45-2019-FluOutlook_Mech.csv  deleted 30 s after it was committed (9ce08be)
+v[, file_model := sub("\\.csv$", "", sub(paste0("^", EW_REGEX, "[-_]?"), "", basename(path)))]
+v[, misfiled := file_model != dir_key & file_model %in% ids[include == TRUE, dir]]
+excl <- rbind(excl, v[misfiled == TRUE, .(path, blob, tier, dir_key,
+                                          reason = paste0("misfiled: file name is another model's (", file_model, ")"))])
+message("misfiled source files excluded: ", v[misfiled == TRUE, uniqueN(path)])
+v <- v[misfiled == FALSE]
 
 # ---- REAL-TIME RECORD ---------------------------------------------------------------
 rt <- v[startsWith(tier, "rt_") | dir_key == "FluSight_unweighted_avg"]
