@@ -29,9 +29,14 @@ check_one <- function(f) {
                                     skip_check_config = TRUE),
                 error = function(e) e)
   if (inherits(v, "error")) return(data.table(file = f, ok = FALSE, failed = paste("ERROR:", conditionMessage(v))))
-  bad <- names(v)[vapply(v, function(x) inherits(x, c("check_failure", "check_error", "check_exec_error")), logical(1))]
-  data.table(file = f, ok = length(bad) == 0, failed = paste(bad, collapse = ";"),
-             messages = paste(vapply(v[bad], function(x) conditionMessage(x), ""), collapse = " | "))
+  # validate_submission() returns one set of checks per file (a hub_validations_collection); the checks
+  # are one level down. Older versions returned a single flat set.
+  if (inherits(v, "hub_validations_collection")) v <- do.call(c, unname(lapply(v, unclass)))
+  is_check <- vapply(v, inherits, logical(1), what = "hub_check")
+  if (!length(v) || !all(is_check)) return(data.table(file = f, ok = FALSE, failed = "ERROR: unrecognised validation result"))
+  bad <- v[vapply(v, inherits, logical(1), what = c("check_failure", "check_error", "check_exec_error"))]
+  data.table(file = f, ok = length(bad) == 0, failed = paste(names(bad), collapse = ";"),
+             messages = paste(vapply(bad, conditionMessage, ""), collapse = " | "))
 }
 t0 <- Sys.time()
 res <- rbindlist(mclapply(files, check_one, mc.cores = N_CORES), fill = TRUE)

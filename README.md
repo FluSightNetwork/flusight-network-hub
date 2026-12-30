@@ -122,9 +122,13 @@ forecasts made in real-time you can filter on `is_real_time`.
   2018-03-16 fix to their onset rounding; 12 of CU-BMA1; 1 of CU-EAKFC_SEIRS). The ensemble forecasts
   themselves are always FSN's own files.
 - **One version of each forecast.** Where FSN's training copy of a round is identical to the real-time
-  file, it is not repeated. Where it differs (2 files), the real-time file is used and the training
+  file, it is not repeated. Where it differs (1 file), the real-time file is used and the training
   version is kept unchanged in `auxiliary-data/superseded-forecasts.parquet`. A few rounds exist only as
   real-time-folder files committed after the cutoff; they are included with `is_real_time = FALSE`.
+- **Misfiled source files.** In two rounds, a model's folder in FSN's repository held another model's file;
+  those files are not used. `ReichLab-KCDE` 2019-03-02 had a SARIMA file: the hub uses the KCDE file FSN
+  added on 2019-10-15, so that round has `is_real_time = FALSE`. `FluOutlook-MechAug` 2019-11-09 had both
+  the Mech and MechAug files: the hub uses the MechAug one, which was committed on time.
 - **Versions.** CU-BMA and the three Protea models were retrained before the 2019/20 season. Version 1
   holds the original backcasts plus the 2017/18–2018/19 (CU) or 2018/19 (Protea) real-time forecasts;
   version 2 holds the retrained backcasts plus 2019/20. Each version's metadata (team name, methods) is the
@@ -143,13 +147,16 @@ values, `validation/roundtrip.csv`).
 - **Bin labels** standardised (`1` vs `1.0`, week numbers → dates; CU's week numbers past 52 rolled
   over).
 - **Renormalisation**: pmfs whose probabilities summed to within 0.1 of 1 were divided by their sum;
+  sums already within 1.49e-8 of 1 (just inside hubValidations' tolerance) were left as they are;
   larger deviations were excluded (`excluded_output/`). Log: `validation/changes.parquet`.
 - **Repaired ensemble builds** (`…_repaired`): FSN's stacking code joined bins on start *and* end.
   Components label the last week of the year differently ([52, 1) vs [52, 53); week 53 in 2014/15), so
   some components' probability for that bin was dropped from leave-one-season-out onset/peak-week
   forecasts. The repair recomputes only that bin from FSN's own components and weights; all other
   values, and all real-time files, are identical to FSN's (`validation/cv-repair.csv`). The originals
-  are kept under the unrepaired IDs.
+  are kept under the unrepaired IDs, except 6,543 onset/peak-week forecasts excluded because their sums
+  were off by more than 0.1: 148 in the 2017/18 builds, 208 in 2018/19 and 6,187 in 2019/20. The repaired
+  builds have no exclusions, so compare the two only on the forecasts both contain.
 - **Stale files not converted.** The 2017/18 and 2018/19 build trees still held EW19/EW20
   leave-one-season-out files from an interim build of 2017-10-24 that FSN never rebuilt; they are listed
   in `validation/file-map-excluded.csv`.
@@ -216,11 +223,11 @@ See the hubverse [hub structure](https://docs.hubverse.io/en/latest/user-guide/h
 | Path | Contents |
 |---|---|
 | `hub-config/` | `tasks.json`, `admin.json`, `model-metadata-schema.json`, `target-data.json` (hubverse schema v6.0.0) |
-| `model-output/` | one parquet file per model and round *(added in later PRs)* |
+| `model-output/` | one parquet file per model and round |
 | `model-metadata/` | one YAML file per model ID |
-| `target-data/` | time series and oracle output *(PR 2)* |
-| `auxiliary-data/` | original point forecasts, file provenance (`is_real_time`), superseded forecasts, ILINet snapshots *(PR 2)* |
-| `excluded_output/` | forecasts excluded by the quality rules *(with model output)* |
+| `target-data/` | time series and oracle output |
+| `auxiliary-data/` | original point forecasts, file provenance (`is_real_time`), superseded forecasts, ILINet snapshots |
+| `excluded_output/` | forecasts excluded by the quality rules |
 | `src/` | the conversion pipeline (see `src/README.md`) |
 | `validation/` | manifests, file map, change logs and check results |
 | `.github/workflows/` | CI: hub config validation, model-output/metadata validation with [hubValidations](https://hubverse-org.github.io/hubValidations/) on PRs (submission-window check skipped), round-aware target-data validation |
