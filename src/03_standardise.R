@@ -70,7 +70,7 @@ profile <- function(d, blob, header) {
     n_ili_bins = paste(sort(unique(sums[target %in% ILI_TARGETS, n])), collapse = "|"),
     n_week_bins = paste(sort(unique(sums[target %in% WEEK_TARGETS, n])), collapse = "|"),
     sum_dev_max = if (length(dev)) max(dev) else NA_real_,
-    n_sum_dev_gt_1e8 = sum(dev > 1.5e-8), n_sum_dev_gt_1e3 = sum(dev > 1e-3), n_sum_dev_gt_0.1 = sum(dev > 0.1),
+    n_sum_dev_gt_1e8 = sum(dev > SUM_TOL), n_sum_dev_gt_1e3 = sum(dev > 1e-3), n_sum_dev_gt_0.1 = sum(dev > 0.1),
     n_forecasts = nrow(sums)
   )
 }
@@ -120,7 +120,7 @@ print(pf[, .(bad_locations = sum(!locations_ok), dup_keys = sum(dup_keys > 0), u
 cat("\nbin counts:\n"); print(pf[, .N, by = .(n_ili_bins, n_week_bins)])
 cat("\nmissing Point values:", sum(pf$point_missing), "in", pf[point_missing > 0, .N], "files\n")
 cat("\nprobability sums (forecasts = file x location x target):\n")
-print(pf[, .(forecasts = sum(n_forecasts), dev_gt_1.5e8 = sum(n_sum_dev_gt_1e8), dev_gt_1e3 = sum(n_sum_dev_gt_1e3),
+print(pf[, .(forecasts = sum(n_forecasts), dev_gt_sum_tol = sum(n_sum_dev_gt_1e8), dev_gt_1e3 = sum(n_sum_dev_gt_1e3),
              dev_gt_0.1 = sum(n_sum_dev_gt_0.1), files_with_dev_gt_0.1 = sum(n_sum_dev_gt_0.1 > 0)), by = record])
 cat("\npost-pin formatting fixes:\n")
 print(pp_cmp[, .(files = .N, any_value_diff = sum(n_value_diff > 0 | unmatched > 0), max_abs_diff = max(max_abs_diff)),

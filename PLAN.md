@@ -101,7 +101,7 @@ Issues found:
 
 | Sum of probabilities | Action |
 |---|---|
-| Within 1.5e-8 of 1 | Keep as is |
+| Within 1.49e-8 of 1 (`SUM_TOL`, just inside `hubValidations`' tolerance) | Keep as is |
 | Off by 0.1 or less | Divide by the sum; log the original sum |
 | Off by more than 0.1, any negative value, or all missing | Move to `excluded_output/` and the review queue |
 

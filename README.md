@@ -143,6 +143,7 @@ values, `validation/roundtrip.csv`).
 - **Bin labels** standardised (`1` vs `1.0`, week numbers → dates; CU's week numbers past 52 rolled
   over).
 - **Renormalisation**: pmfs whose probabilities summed to within 0.1 of 1 were divided by their sum;
+  sums already within 1.49e-8 of 1 (just inside hubValidations' tolerance) were left as they are;
   larger deviations were excluded (`excluded_output/`). Log: `validation/changes.parquet`.
 - **Repaired ensemble builds** (`…_repaired`): FSN's stacking code joined bins on start *and* end.
   Components label the last week of the year differently ([52, 1) vs [52, 53); week 53 in 2014/15), so
